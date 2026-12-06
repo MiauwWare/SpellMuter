@@ -5,6 +5,7 @@
 ## Version: @project-version@
 ## IconTexture: Interface\AddOns\SpellMuter\media\logo
 ## X-Category: Audio & Video
+## X-Curse-Project-ID: 1856728
 ## SavedVariables: SpellMuterDB
 ## AddonCompartmentFunc: SpellMuter_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: SpellMuter_OnAddonCompartmentEnter

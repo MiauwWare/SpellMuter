@@ -9,7 +9,7 @@ BagPlanner, BetterTransmog — when in doubt, do it the way BagPlanner does.
 
 Author / credit: **Miauwware** — "Made with love by Miauwware" must stay in the TOC (`## Author`,
 `## Notes`), the settings page (last row) and the README. Repository: https://github.com/MiauwWare/SpellMuter.
-No CurseForge project yet (see RELEASING.md > One-time setup).
+CurseForge project id **1856728** (`## X-Curse-Project-ID` in the TOC): a pushed version tag uploads there.
 
 ## What it does (user requirements — do not regress)
 

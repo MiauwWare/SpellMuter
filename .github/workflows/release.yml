@@ -5,10 +5,10 @@
 # `## Interface:` line and tags the CurseForge file with each matching game version:
 # 16xxx = WoW Forever, 12xxxx = Retail. Same project, same file.
 #
-# One-time setup (see RELEASING.md > One-time setup):
+# Setup (done, see RELEASING.md > One-time setup):
 #   - Repo secret CF_API_KEY  = CurseForge API token (https://legacy.curseforge.com/account/api-tokens)
-#   - ## X-Curse-Project-ID in SpellMuter.toc = your CurseForge project id
-#     (until then the packager only creates the GitHub release)
+#   - ## X-Curse-Project-ID: 1856728 in SpellMuter.toc (the packager reads the project from there;
+#     SpellMuter_Data ships inside the same zip, so its TOC needs no id)
 name: Release
 
 on:
