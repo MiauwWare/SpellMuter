@@ -417,7 +417,9 @@ def render_all(flavor, version, groups, kits):
         "-- Do not edit by hand: rerun `python tools/make_spelldata.py %s` after a game patch.\n"
         "-- Every non-class spell with sounds: %d groups, %d sound kits. Part of the load-on-demand\n"
         "-- SpellMuter_Data addon: loaded the first time the player searches every spell.\n"
-        "SpellMuter_RegisterSearchData(%r, %r, [%s[\n%s\n]%s])\n"
+        # Lua skips the newline right after "[=[", so the string is "\n" .. lines .. "\n": SearchData.lua
+        # uses it as is (every line, the first too, starts after a "\n") instead of copying 4 MB to add them.
+        "SpellMuter_RegisterSearchData(%r, %r, [%s[\n\n%s\n]%s])\n"
         % (flavor, version, flavor.lower(), len(groups), len(kits), flavor, version, level, body, level)
     )
 

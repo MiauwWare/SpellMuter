@@ -52,12 +52,21 @@ No CurseForge project yet (see RELEASING.md > One-time setup).
     base-36 delta format (see `render_all` and the header of `SearchData.lua`): ~200 KB Forever, ~4 MB Retail.
   - Output is one Lua long string per client. `SpellData.lua` keeps only the running client's string (the other
     is dropped at load: compiling a string constant is nearly free) and parses it on first use.
-- **Search data** (`SearchData.lua`): `SpellMuter_Data` is `LoadOnDemand`; `S.Load()` loads it on the first
-  search, the Muted view, or a recompute with a muted non-class key. It is never turned into tables: lookups
-  and the search are plain `string.find` over the one string (names via `C_Spell.GetSpellName`), entries are
-  built only when shown or muted (cached). The search runs ~6 ms per frame (`C_Timer.After(0)`), max 400
-  results; a new search cancels the running one (job token). `D.GetEntry`/`D.KitFiles`/`D.KitUserKeys` fall
-  back to it, so the rest of the addon treats search entries like class entries (`e.search`, no `e.class`).
+- **Search data** (`SearchData.lua`): `SpellMuter_Data` is `LoadOnDemand` and loaded **only to search**
+  (an addon can't be unloaded; it stays until `/reload`). The muted non-class spells' definitions are copied
+  into `db.searchDefs` (`MakeCopies`, refreshed by every `Recompute` while the data is loaded, reused when
+  already made from this data version), so mutes, the Muted view and logins (also after a patch) work without
+  it; when it loads, `Muter.OnSearchDataLoaded` recomputes if a copy is stale. The data is never turned into
+  tables: lookups and the search are `string.find` over the one string (the generator writes its leading and
+  trailing `"
+"`, so the file's string is used as is, no 4 MB copy); names via `C_Spell.GetSpellName`.
+  Entries are built only when shown or muted, cached until the window closes (`D.ReleaseCaches`).
+  Search: 3+ letters (or a spell ID), ~6 ms per frame (`C_Timer.After(0)`), a new search cancels the running
+  one (job token); ranked (exact > prefix > word start > anywhere; internal names like `[DNT]` last); the best
+  400 are kept (`Keep`), sorted by name within a rank. ID search stops early (groups are sorted by first ID).
+  `D.GetEntry`/`D.KitFiles`/`D.KitUserKeys` fall back to it, so the rest of the addon treats search entries
+  like class entries (`e.search`, no `e.class`; compare entries by `key`, not identity: caches are rebuilt).
+  Shared-sound counts include non-class spells only while the data is loaded.
   If the data addon is disabled/missing, `Recompute` keeps every applied file muted (no unmute, no cache save).
 - **Choice → files** (`Muter.lua`): `db.muted[key] = true` (whole spell, incl. sounds a later data update adds)
   or `{ [soundKitID] = true }`. `Recompute` builds the wanted file set and mutes/unmutes only the difference
@@ -117,7 +126,7 @@ custom rows (the credit row) inherit no Blizzard row template and declare no XML
 
 `SpellMuterDB` (account-wide; Forever and Retail have separate WTF folders, so separate data):
 - Settings: `showMinimap`, `showWhatsNew` (`keybind`, `showTooltip`, `showHint` are removed at load).
-- `muted` (see above), `cache` (`data`, `files`).
+- `muted` (see above), `cache` (`data`, `files`), `searchDefs` (copies of muted non-class spells, see above).
 - UI state: `minimapAngle`, `window` (`point`, `relPoint`, `x`, `y`, `width`, `height`, `view` = class ID or
   `"muted"`), `changelogWindow`, `lastSeenVersion`.
 - New settings: add to `ns.DEFAULTS` (Core.lua) and a `Proxy(...)` row in Settings.lua.

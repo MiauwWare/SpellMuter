@@ -164,7 +164,7 @@ function D.KitUserKeys(kit)
     Ensure()
     local withSearch = ns.SearchData.IsLoaded()
     if userKeysWithSearch ~= withSearch then
-        wipe(userKeys)
+        userKeys = {}
         userKeysWithSearch = withSearch
     end
     local keys = userKeys[kit]
@@ -176,6 +176,12 @@ function D.KitUserKeys(kit)
     end
     userKeys[kit] = keys
     return keys
+end
+
+-- Drops what was built for the window (shared-sound lists, search entries); called when it closes.
+function D.ReleaseCaches()
+    userKeys = {}
+    ns.SearchData.ReleaseCaches()
 end
 
 -- Localized name, icon of an entry (from its first spell ID; cached).

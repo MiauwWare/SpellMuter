@@ -7,7 +7,7 @@
 ### New
 
 - **SpellMuter window** (`/smute`, or left-click the minimap button): every class in a list on the left, their spells on the right, your own class first.
-  - **Search every spell** in the game by name or spell ID: class spells, and also item effects, mounts, creature and boss spells, and other spell effects.
+  - **Search every spell** in the game by name or spell ID: class spells, and also item effects, mounts, creature and boss spells, and other spell effects. Best matches first.
   - Tick a spell to **mute all its sounds**, or click it to see its sounds (casting loop, cast, projectile, impact, aura, ...) and mute only the ones that bother you.
   - **Listen** to a spell's sounds, or a single sound, before you mute it. Muted sounds play for the preview too.
   - Sounds that other spells share are marked, with a list of those spells, because muting a sound silences it everywhere.

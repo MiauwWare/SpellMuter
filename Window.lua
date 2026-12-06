@@ -10,7 +10,8 @@
 -- expandable into its sounds. Checkbox = mute; [>] = preview.
 -- Search: class spells match at once; every other spell (items, mounts, creatures, effects) is searched
 -- in the search data (ns.SearchData, loaded on the first search), spread over frames, after a short
--- typing pause. Its results are appended below the class spells.
+-- typing pause and from 3 letters on. Its results (best matches first) follow the class spells.
+-- Closing the window drops everything built for it (rows' entries, search results, caches).
 -- The list is virtual: one uniform row height, and only the rows on screen exist (a class can have
 -- 150 spells, a search several hundred). Built on first open; listens to nothing while hidden.
 
@@ -44,8 +45,9 @@ local Refresh, UpdateRows, QueueRefresh, StopSearch, RestartSearch
 local S = ns.SearchData
 local SEARCH_DELAY = 0.35 -- typing pause before the search over every spell starts
 -- The search over every spell, for the current searchText:
-local search = { state = nil, results = {}, truncated = false, err = nil, timer = nil }
--- state: nil (no search text) | "waiting" (typing) | "running" | "done" | "error"
+local search = { state = nil, results = {}, truncated = false, matches = 0, err = nil, timer = nil }
+-- state: nil (no search text) | "short" (too short for every spell) | "waiting" (typing) | "running"
+--        | "done" | "error"
 
 ---------------------------------------------------------------------------
 -- Helpers
@@ -102,12 +104,15 @@ local function Collect()
         for _, e in ipairs(search.results) do source[#source + 1] = e end -- sorted when complete
     elseif view == MUTED_VIEW then
         source = {}
-        for key in pairs(ns.db.muted) do
-            if not D.IsClassKey(key) then S.Load() break end -- a muted non-class spell: needs the data
-        end
+        local missing
         for key in pairs(ns.db.muted) do
             local e = D.GetEntry(key)
-            if e then source[#source + 1] = e end
+            if e then source[#source + 1] = e else missing = true end
+        end
+        -- A muted spell without a saved copy (normally none): only the search data knows it.
+        if missing and not S.IsLoaded() and S.Load() then
+            wipe(source)
+            for key in pairs(ns.db.muted) do source[#source + 1] = D.GetEntry(key) end
         end
         table.sort(source, ByClassThenName)
     else
@@ -502,7 +507,9 @@ function Refresh()
     end
     if #listed == 0 and not empty then
         if searchText ~= "" then
-            if search.state == "waiting" or search.state == "running" then
+            if search.state == "short" then
+                empty = ("No class spell matches \"%s\". Type at least %d letters to search every spell."):format(searchText, S.MIN_QUERY)
+            elseif search.state == "waiting" or search.state == "running" then
                 empty = "Searching every spell..."
             else
                 empty = ("No spell with sounds matches \"%s\"."):format(searchText)
@@ -517,7 +524,10 @@ function Refresh()
     frame.Empty:SetShown(empty ~= nil)
     -- Footer tip, or a note when the search over every spell stopped at its result limit.
     if searchText ~= "" and search.state == "done" and search.truncated then
-        frame.Tip:SetText(("|cffffd200Only the first %d other spells are listed: type more of the name.|r"):format(S.MAX_RESULTS))
+        frame.Tip:SetText(("|cffffd200Best %d of %s other spells listed: type more of the name.|r"):format(
+            S.MAX_RESULTS, BreakUpLargeNumbers and BreakUpLargeNumbers(search.matches) or search.matches))
+    elseif search.state == "short" then
+        frame.Tip:SetText(("Type at least %d letters to search every spell, not only class spells"):format(S.MIN_QUERY))
     else
         frame.Tip:SetText("Muting a sound silences it for every player")
     end
@@ -562,9 +572,8 @@ local function StartSearch(text)
             search.results = results
             QueueRefresh()
         end,
-        function(results, truncated)
-            table.sort(results, ByName)
-            search.results, search.truncated, search.state = results, truncated, "done"
+        function(results, truncated, matches) -- best matches first, by name within each
+            search.results, search.truncated, search.matches, search.state = results, truncated, matches, "done"
             QueueRefresh()
         end)
     if not ok then search.state, search.err = "error", err end
@@ -574,9 +583,13 @@ end
 -- The search text changed: class results show at once, the rest after a short typing pause.
 function RestartSearch()
     StopSearch()
-    search.results, search.truncated, search.err = {}, false, nil
+    search.results, search.truncated, search.matches, search.err = {}, false, 0, nil
     if searchText == "" then
         search.state = nil
+        return
+    end
+    if not S.CanSearch(searchText) then
+        search.state = "short"
         return
     end
     search.state = "waiting"
@@ -758,6 +771,13 @@ local function CreateWindow()
     frame:SetScript("OnHide", function()
         P.Stop()
         StopSearch()
+        -- Let go of everything built for the window; reopening rebuilds what it shows.
+        items, listed, search.results, search.state = {}, {}, {}, nil -- OnShow searches again
+        for _, row in ipairs(rows) do
+            row.item = nil
+            row:Hide()
+        end
+        D.ReleaseCaches()
         if GameTooltip:GetOwner() and GameTooltip:GetOwner():GetParent() == content then GameTooltip:Hide() end
     end)
 

@@ -96,7 +96,10 @@ prints which client the addon thinks it is on. `/reload`, and check at least:
 - [ ] Search by name and by spell ID: class spells at once, then *Searching every spell...* and item / mount /
       other spells below (e.g. a mount's name, a boss spell, "hearthstone"); the frame rate stays smooth while it
       searches. A short query like "a" stops at the result limit with the footer note.
-- [ ] Mute a non-class spell, `/reload`: still muted, listed in the Muted view.
+- [ ] Mute a non-class spell, `/reload`: still muted, listed in the Muted view, and the search data is not
+      loaded (`/dump C_AddOns.IsAddOnLoaded("SpellMuter_Data")` is false) until you search.
+- [ ] Search "fire": exact and "Fire..." names first, `[DNT]`-style names last; two letters only search class
+      spells (footer hint).
 - [ ] Disable *SpellMuter (search data)* in the AddOns list: searching shows class spells and the message.
 - [ ] The Muted view; *Mute all listed* / *Unmute all listed* (confirmation).
 - [ ] Log out completely and back in: muted spells are still silent.

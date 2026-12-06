@@ -23,12 +23,15 @@ local warned      -- the "search data missing" message was shown this session
 -- Choice -> files
 ---------------------------------------------------------------------------
 
--- Mutes of spells outside the class data need the search data (load-on-demand addon): load it.
+-- Mutes of spells outside the class data are resolved from their saved copies (ns.db.searchDefs), or
+-- from the search data when it is loaded. Only a mute without a copy (none saved yet) loads the data.
 -- Returns false if some mute can't be resolved (the data addon is disabled or missing).
 local function EnsureSearchData()
+    local S = ns.SearchData
+    if S.IsLoaded() then return true end
     for key in pairs(ns.db.muted) do
-        if not D.IsClassKey(key) then
-            local ok, err = ns.SearchData.Load()
+        if not D.IsClassKey(key) and not S.HasCopy(key) then
+            local ok, err = S.Load()
             if not ok and not warned then
                 warned = true
                 ns.Print(err)
@@ -37,6 +40,25 @@ local function EnsureSearchData()
         end
     end
     return true
+end
+
+-- Keeps ns.db.searchDefs = copies of the muted non-class spells' definitions (fresh from the data when
+-- it is loaded; otherwise only the copies of spells no longer muted are dropped).
+local function SaveCopies()
+    local db, S = ns.db, ns.SearchData
+    local keys = {}
+    for key in pairs(db.muted) do
+        if not D.IsClassKey(key) then keys[#keys + 1] = key end
+    end
+    if #keys == 0 then
+        db.searchDefs = nil
+    elseif S.IsLoaded() then
+        db.searchDefs = S.MakeCopies(keys)
+    elseif db.searchDefs and db.searchDefs.lines then
+        for key in pairs(db.searchDefs.lines) do
+            if not db.muted[key] then db.searchDefs.lines[key] = nil end
+        end
+    end
 end
 
 -- Returns the wanted file set, and whether it is complete.
@@ -83,7 +105,22 @@ function M.Recompute()
     end
     applied = want
     SaveCache(want)
+    SaveCopies()
     ns.FireMutesChanged()
+end
+
+-- The search data just loaded: refresh the muted non-class spells from it (a game patch may have
+-- changed their sounds since their copies were saved).
+function M.OnSearchDataLoaded()
+    if not ns.db then return end
+    local defs = ns.db.searchDefs
+    local fresh = defs and defs.lines and defs.data == ns.SearchData.Version()
+    for key in pairs(ns.db.muted) do
+        if not D.IsClassKey(key) and not (fresh and defs.lines[key]) then
+            M.Recompute()
+            return
+        end
+    end
 end
 
 -- At ADDON_LOADED: re-apply the saved mutes.
@@ -132,7 +169,7 @@ function M.KitMutedBy(kit, except)
     local out = {}
     for key in pairs(ns.db.muted) do
         local other = D.GetEntry(key)
-        if other and other ~= except and M.IsKitChosen(other, kit) then
+        if other and other.key ~= (except and except.key) and M.IsKitChosen(other, kit) then
             for _, s in ipairs(other.sounds) do
                 if s.kit == kit then out[#out + 1] = other break end
             end
@@ -236,6 +273,7 @@ function M.UnmuteEverything()
         for fid in pairs(applied) do UnmuteSoundFile(fid) end
         applied = {}
         ns.db.cache = {}
+        ns.db.searchDefs = nil
         ns.FireMutesChanged()
     end
 end
