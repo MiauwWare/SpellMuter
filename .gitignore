@@ -1,0 +1,13 @@
+# Packager output
+.release/
+*.zip
+
+# Local tooling
+.venv/
+.vscode/
+.idea/
+__pycache__/
+
+# OS
+.DS_Store
+Thumbs.db

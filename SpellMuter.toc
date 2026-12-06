@@ -1,0 +1,26 @@
+## Interface: 120107, 120105, 16001
+## Title: SpellMuter
+## Notes: Mute the sounds of any class spell. Browse every class, preview a spell's sounds, mute a whole spell or just its cast, impact or loop, or hover a spell on your bars and press a key. Made with love by Miauwware.
+## Author: Miauwware
+## Version: @project-version@
+## IconTexture: Interface\AddOns\SpellMuter\media\logo
+## X-Category: Audio & Video
+## SavedVariables: SpellMuterDB
+## AddonCompartmentFunc: SpellMuter_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: SpellMuter_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: SpellMuter_OnAddonCompartmentLeave
+
+Compat.lua
+Core.lua
+SpellData.lua
+Data_Forever.lua
+Data_Retail.lua
+Muter.lua
+Preview.lua
+Hover.lua
+Window.lua
+Minimap.lua
+ChangelogData.lua
+Changelog.lua
+Settings.xml
+Settings.lua

@@ -1,0 +1,200 @@
+-- SpellMuter: the muting engine
+-- The game mutes sound FILES (MuteSoundFile / UnmuteSoundFile), forgets every mute when it closes,
+-- and has no notion of spells. So:
+--   * ns.db.muted says what the player chose (per spell entry: everything, or some sound kits);
+--   * Recompute turns that into the set of files to mute and changes only the difference;
+--   * the resulting file list is cached (ns.db.cache) so the next login mutes it straight away,
+--     without parsing the spell data. The cache is rebuilt when the data set changes (game patch,
+--     addon update) or the player changes something.
+-- A file muted for one spell is silent for every spell (and every player) using it. That is how the
+-- game works; the window shows which other spells share a sound.
+
+local _, ns = ...
+local D = ns.SpellData
+
+local M = {}
+ns.Muter = M
+
+local MuteSoundFile, UnmuteSoundFile = MuteSoundFile, UnmuteSoundFile
+local applied = {} -- [fileID] = true: muted by us right now
+
+---------------------------------------------------------------------------
+-- Choice -> files
+---------------------------------------------------------------------------
+
+local function ForEachMutedKit(fn)
+    for key, choice in pairs(ns.db.muted) do
+        local e = D.GetEntry(key)
+        if e then
+            for _, s in ipairs(e.sounds) do
+                if choice == true or (type(choice) == "table" and choice[s.kit]) then fn(e, s.kit) end
+            end
+        end
+    end
+end
+
+local function WantedFiles()
+    local want = {}
+    ForEachMutedKit(function(_, kit)
+        for _, fid in ipairs(D.KitFiles(kit)) do want[fid] = true end
+    end)
+    return want
+end
+
+local function SaveCache(want)
+    local list = {}
+    for fid in pairs(want) do list[#list + 1] = fid end
+    table.sort(list)
+    ns.db.cache = { data = D.Version(), files = list }
+end
+
+function M.Recompute()
+    if not (ns.db and D.IsAvailable()) then return end
+    local want = WantedFiles()
+    for fid in pairs(applied) do
+        if not want[fid] then UnmuteSoundFile(fid) end
+    end
+    for fid in pairs(want) do
+        if not applied[fid] then MuteSoundFile(fid) end
+    end
+    applied = want
+    SaveCache(want)
+    ns.FireMutesChanged()
+end
+
+-- At ADDON_LOADED: re-apply the saved mutes.
+function M.ApplyAtLoad()
+    local db = ns.db
+    local cache = db.cache
+    if not next(db.muted) then
+        db.cache = {}
+        return
+    end
+    if cache and cache.files and cache.data and cache.data == D.Version() then
+        for _, fid in ipairs(cache.files) do
+            MuteSoundFile(fid)
+            applied[fid] = true
+        end
+    else
+        M.Recompute() -- new data set (patch / update) or no cache yet
+    end
+end
+
+---------------------------------------------------------------------------
+-- State
+---------------------------------------------------------------------------
+
+-- Is this file muted by us right now (for any spell)?
+function M.IsFileMuted(fid) return applied[fid] == true end
+
+-- Did the player choose to mute this sound of this spell?
+function M.IsKitChosen(e, kit)
+    local choice = ns.db.muted[e.key]
+    return choice == true or (type(choice) == "table" and choice[kit] == true)
+end
+
+-- Is this sound kit silent right now, whichever spell muted it?
+function M.IsKitSilenced(kit)
+    local files = D.KitFiles(kit)
+    if #files == 0 then return false end
+    for _, fid in ipairs(files) do
+        if not applied[fid] then return false end
+    end
+    return true
+end
+
+-- The other entries whose choice silences this kit (for "muted through X").
+function M.KitMutedBy(kit, except)
+    local out = {}
+    for _, other in ipairs(D.KitUsers(kit)) do
+        if other ~= except and M.IsKitChosen(other, kit) then out[#out + 1] = other end
+    end
+    return out
+end
+
+-- "all" (every sound chosen), "some" or "none".
+function M.EntryState(e)
+    local choice = ns.db.muted[e.key]
+    if choice == true then return "all" end
+    if type(choice) ~= "table" then return "none" end
+    local n = 0
+    for _, s in ipairs(e.sounds) do
+        if choice[s.kit] then n = n + 1 end
+    end
+    if n == 0 then return "none" end
+    return n == #e.sounds and "all" or "some"
+end
+
+function M.MutedCount()
+    local n = 0
+    for key in pairs(ns.db.muted) do
+        if D.GetEntry(key) then n = n + 1 end
+    end
+    return n
+end
+
+---------------------------------------------------------------------------
+-- Changes
+---------------------------------------------------------------------------
+
+-- Without recompute (bulk changes call Recompute once).
+local function SetEntry(e, muted)
+    ns.db.muted[e.key] = muted and true or nil
+end
+
+function M.SetEntryMuted(e, muted)
+    SetEntry(e, muted)
+    M.Recompute()
+end
+
+function M.SetKitMuted(e, kit, muted)
+    local muted_ = ns.db.muted
+    local choice = muted_[e.key]
+    local set = {}
+    if choice == true then
+        for _, s in ipairs(e.sounds) do set[s.kit] = true end
+    elseif type(choice) == "table" then
+        for k in pairs(choice) do set[k] = true end
+    end
+    set[kit] = muted or nil
+    local n, all = 0, true
+    for _, s in ipairs(e.sounds) do
+        if set[s.kit] then n = n + 1 else all = false end
+    end
+    if n == 0 then
+        muted_[e.key] = nil
+    elseif all then
+        muted_[e.key] = true -- whole spell: also covers sounds a future data update adds
+    else
+        local clean = {}
+        for _, s in ipairs(e.sounds) do
+            if set[s.kit] then clean[s.kit] = true end
+        end
+        muted_[e.key] = clean
+    end
+    M.Recompute()
+end
+
+-- Mute everything of the spell, or unmute it if anything of it is muted. Returns the new state.
+function M.ToggleEntry(e)
+    local mute = M.EntryState(e) == "none"
+    M.SetEntryMuted(e, mute)
+    return mute
+end
+
+function M.SetMany(list, muted)
+    for _, e in ipairs(list) do SetEntry(e, muted) end
+    M.Recompute()
+end
+
+function M.UnmuteEverything()
+    wipe(ns.db.muted)
+    if D.IsAvailable() then
+        M.Recompute()
+    else
+        for fid in pairs(applied) do UnmuteSoundFile(fid) end
+        applied = {}
+        ns.db.cache = {}
+        ns.FireMutesChanged()
+    end
+end
