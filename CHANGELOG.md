@@ -1,6 +1,6 @@
 # SpellMuter
 
-## Unreleased
+## v1.0.0 (2026-12-06)
 
 **First version.** Mute the sounds of any spell, on WoW Forever and Retail.
 
