@@ -10,7 +10,7 @@ CurseForge for **WoW Forever and Retail** (one file, tagged with every client on
 `## Interface:` line) and creates a GitHub release.
 
 - Repository: https://github.com/MiauwWare/SpellMuter
-- CurseForge project id: *not created yet* (see One-time setup). Until it exists, a tag only makes a GitHub release.
+- CurseForge project id: **1856728** (`## X-Curse-Project-ID` in `SpellMuter.toc`). A version tag uploads there.
 
 > **AI assistants:** pushing a tag publishes to every player. Never create or push a release tag, and never
 > push to `main`, without the user's explicit go-ahead for that specific version. Prepare everything (steps
@@ -196,6 +196,8 @@ until a release carries the new number (`/dump select(4, GetBuildInfo())` in gam
 the spell data (step 3), test, and release a patch version.
 
 ## One-time setup
+
+Done (project 1856728, secret `CF_API_KEY` set). Kept for reference, e.g. when the token expires:
 
 1. Create the CurseForge project (World of Warcraft → Addons, category *Audio & Video*; avatar: `art/logo.png`;
    description: the README). Put its id in `SpellMuter.toc`: `## X-Curse-Project-ID: <id>`.
