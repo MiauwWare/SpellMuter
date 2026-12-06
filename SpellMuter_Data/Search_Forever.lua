@@ -3,6 +3,7 @@
 -- Every non-class spell with sounds: 11818 groups, 2298 sound kits. Part of the load-on-demand
 -- SpellMuter_Data addon: loaded the first time the player searches every spell.
 SpellMuter_RegisterSearchData('Forever', '1.60.1.71309', [=[
+
 K3=c6ko
 K7=c6dc,a5,1d,8d,ct
 Kf=c7m2

@@ -23,6 +23,8 @@ ns.DEFAULTS = {
     -- Files muted at the last change, so login can mute them without parsing the spell data:
     --   { data = "<flavor> <build>", files = { fileID, ... } }   (Muter.lua)
     cache = {},
+    -- searchDefs (no default): copies of the muted non-class spells' definitions, so they need no search
+    --   data (SearchData.lua): { data = "<build>", lines = { [key] = "..." }, kits = { [kit] = "..." } }
     -- lastSeenVersion (no default): the addon version the player last logged in with
 }
 

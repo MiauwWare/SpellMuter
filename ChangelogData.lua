@@ -10,7 +10,7 @@ function ns.GetChangelogData()
 			{ "p", "|cffffd100First version.|r Mute the sounds of any spell, on WoW Forever and Retail." },
 			{ "h", "New" },
 			{ "li", 1, "|cffffd100SpellMuter window|r (|cff8fd3ff/smute|r, or left-click the minimap button): every class in a list on the left, their spells on the right, your own class first." },
-			{ "li", 2, "|cffffd100Search every spell|r in the game by name or spell ID: class spells, and also item effects, mounts, creature and boss spells, and other spell effects." },
+			{ "li", 2, "|cffffd100Search every spell|r in the game by name or spell ID: class spells, and also item effects, mounts, creature and boss spells, and other spell effects. Best matches first." },
 			{ "li", 2, "Tick a spell to |cffffd100mute all its sounds|r, or click it to see its sounds (casting loop, cast, projectile, impact, aura, ...) and mute only the ones that bother you." },
 			{ "li", 2, "|cffffd100Listen|r to a spell's sounds, or a single sound, before you mute it. Muted sounds play for the preview too." },
 			{ "li", 2, "Sounds that other spells share are marked, with a list of those spells, because muting a sound silences it everywhere." },

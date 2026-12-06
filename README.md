@@ -19,8 +19,8 @@ Type `/smute` (or left-click the minimap button) to open SpellMuter.
    for the preview.
 
 Use the search box to find **any spell in the game** by name or spell ID. Class spells show up at once.
-Item effects, mounts, creature and boss spells and other effects follow after a moment, marked *Item*,
-*Mount* or *Other*. The **Muted** entry at the top lists everything you muted.
+From 3 letters on, item effects, mounts, creature and boss spells and other effects follow after a moment,
+best matches first, marked *Item*, *Mount* or *Other*. The **Muted** entry at the top lists everything you muted.
 
 ## Good to know
 
@@ -35,8 +35,8 @@ Item effects, mounts, creature and boss spells and other effects follow after a 
 - Spells outside the classes that share a name and their sounds (an effect with many versions) are one
   entry, too.
 - It is lightweight: nothing runs in the background. Login only re-applies your mutes. The list of every
-  other spell (the *SpellMuter (search data)* entry in your AddOns list) is loaded only the first time you
-  search. Keep it enabled: without it, only class spells can be searched.
+  other spell (the *SpellMuter (search data)* entry in your AddOns list) is loaded only when you search;
+  your mutes don't need it. Keep it enabled: without it, only class spells can be searched.
 
 ## Settings
 
