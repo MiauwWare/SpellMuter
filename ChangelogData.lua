@@ -6,7 +6,7 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
-		{ version = "Unreleased", date = nil, blocks = {
+		{ version = "v1.0.0", date = "2026-12-06", blocks = {
 			{ "p", "|cffffd100First version.|r Mute the sounds of any spell, on WoW Forever and Retail." },
 			{ "h", "New" },
 			{ "li", 1, "|cffffd100SpellMuter window|r (|cff8fd3ff/smute|r, or left-click the minimap button): every class in a list on the left, their spells on the right, your own class first." },
