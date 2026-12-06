@@ -7,16 +7,14 @@ local _, ns = ...
 function ns.GetChangelogData()
 	return {
 		{ version = "Unreleased", date = nil, blocks = {
-			{ "p", "|cffffd100First version.|r Mute the sounds of any class spell, on WoW Forever and Retail." },
+			{ "p", "|cffffd100First version.|r Mute the sounds of any spell, on WoW Forever and Retail." },
 			{ "h", "New" },
 			{ "li", 1, "|cffffd100SpellMuter window|r (|cff8fd3ff/smute|r, or left-click the minimap button): every class in a list on the left, their spells on the right, your own class first." },
-			{ "li", 2, "|cffffd100Search|r every class at once, by spell name or spell ID." },
+			{ "li", 2, "|cffffd100Search every spell|r in the game by name or spell ID: class spells, and also item effects, mounts, creature and boss spells, and other spell effects." },
 			{ "li", 2, "Tick a spell to |cffffd100mute all its sounds|r, or click it to see its sounds (casting loop, cast, projectile, impact, aura, ...) and mute only the ones that bother you." },
 			{ "li", 2, "|cffffd100Listen|r to a spell's sounds, or a single sound, before you mute it. Muted sounds play for the preview too." },
 			{ "li", 2, "Sounds that other spells share are marked, with a list of those spells, because muting a sound silences it everywhere." },
 			{ "li", 2, "|cffffd100Muted|r view with everything you muted, and buttons to mute or unmute every spell listed." },
-			{ "li", 1, "|cffffd100Mute key|r: hover a spell on your action bars, in your spellbook or in your talents and press |cff8fd3ffM|r to mute or unmute it. Change the key in the settings." },
-			{ "li", 1, "Spell tooltips show when a spell's sounds are muted." },
 			{ "li", 1, "Mutes are remembered for your whole account and come back by themselves every time you log in." },
 			{ "li", 1, "Minimap button and an entry in the addons menu next to the minimap." },
 		} },

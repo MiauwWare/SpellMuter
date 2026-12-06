@@ -66,6 +66,8 @@ TABLES = {
     "TraitNodeXTraitNodeEntry": (4420304, 0xA4379E4E),
     "TraitNode": (4420297, 0xE1432D63),
     "SkillLineXTraitTree": (4505477, 0xA6E64E40),
+    "ItemEffect": (969941, 0x4002A5B1),
+    "Mount": (921760, 0x96737A41),
 }
 
 # Field positions (inline fields only) for the layouts these builds use. Layout hashes are checked: a
@@ -91,6 +93,8 @@ LAYOUTS = {
     "TraitNodeXTraitNodeEntry": (0x802ED455, dict(TraitNodeID=1, TraitNodeEntryID=2)),
     "TraitNode": (0xA01A518A, dict(ID=0, TraitTreeID=1)),
     "SkillLineXTraitTree": (0x853B88D6, dict(SkillLineID=0, TraitTreeID=1)),
+    "ItemEffect": (0x4CA77678, dict(SpellID=6)),
+    "Mount": (0xE4B71B79, dict(SourceSpellID=7)),
 }
 
 KIT_EFFECT_SOUND = 5  # SpellVisualKitEffect.EffectType: sound kit
@@ -323,7 +327,99 @@ def build(casc, stats=False):
         per = collections.Counter(e[0] for e in entries)
         print("  entries per class:", dict(sorted(per.items())))
         print("  sound kits: %d, files: %d" % (len(used_kits), len({fid for k in used_kits for fid in kit_files[k]})))
-    return entries, {k: sorted(set(kit_files[k])) for k in used_kits}
+    ctx = dict(spell_sounds=spell_sounds, names=names, kit_files=kit_files,
+               candidates=set(spell_visuals) | set(triggers),
+               class_ids={i for e in entries for i in e[1]})
+    return entries, {k: sorted(set(kit_files[k])) for k in used_kits}, ctx
+
+
+def best_phases(sounds):
+    """[(phase, kit)] -> sorted, each kit once at its earliest phase."""
+    best = {}
+    for phase, kit in sounds:
+        if kit not in best or phase < best[kit]:
+            best[kit] = phase
+    return tuple(sorted((p, k) for k, p in best.items()))
+
+
+def build_all(casc, ctx, stats=False):
+    """Every other spell with sounds (enemy / NPC / item / mount / world effects), for the search.
+    Spells already in the class data are left out (the class entry covers them). Spells with the same
+    name and exactly the same sounds are merged into one group."""
+    item_spells, mount_spells = set(), set()
+    recs, f = rows(casc, "ItemEffect")
+    for r in recs:
+        if r.fields[f["SpellID"]]:
+            item_spells.add(r.fields[f["SpellID"]])
+    recs, f = rows(casc, "Mount")
+    for r in recs:
+        if r.fields[f["SourceSpellID"]]:
+            mount_spells.add(r.fields[f["SourceSpellID"]])
+    names, class_ids = ctx["names"], ctx["class_ids"]
+    groups = {}
+    for spell in ctx["candidates"]:
+        name = names.get(spell)
+        if not name or spell in class_ids:
+            continue
+        sounds = ctx["spell_sounds"](spell)
+        if not sounds:
+            continue
+        groups.setdefault((name, best_phases(sounds)), []).append(spell)
+    out = []
+    for (name, sounds), ids in groups.items():
+        ids.sort()
+        tags = ("m" if any(i in mount_spells for i in ids) else "") + ("i" if any(i in item_spells for i in ids) else "")
+        out.append((ids, sounds, tags))
+    out.sort(key=lambda g: g[0][0])
+    kits = {k for _, sounds, _ in out for _, k in sounds}
+    if stats:
+        print("  other spells: %d groups (%d spells), %d sound kits" % (len(out), sum(len(g[0]) for g in out), len(kits)))
+    return out, {k: sorted(set(ctx["kit_files"][k])) for k in kits}
+
+
+def b36(n):
+    digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+    if n == 0:
+        return "0"
+    out = ""
+    while n:
+        n, r = divmod(n, 36)
+        out = digits[r] + out
+    return out
+
+
+def render_all(flavor, version, groups, kits):
+    """Compact text for the load-on-demand search data (SearchData.lua reads it):
+        K<kit>=<file>,<+delta>,...                   sound kit -> files (ascending, deltas like ids)
+        Z<n>=<phase>.<kit>,...                       a sound set shared by several groups
+        <id>,<+delta>,...|<sounds or @n>|<tags>      one group: ids ascending, each after the first as the
+                                                     difference to the previous; tags m = mount, i = item
+    All numbers are base 36 (lowercase), so a group line never starts with K or Z."""
+    def files_text(files):  # ascending; each after the first as the difference to the previous
+        return ",".join([b36(files[0])] + [b36(files[i] - files[i - 1]) for i in range(1, len(files))])
+    lines = ["K%s=%s" % (b36(k), files_text(kits[k])) for k in sorted(kits) if kits[k]]
+    set_text = [",".join("%d.%s" % (p, b36(k)) for p, k in sounds) for _, sounds, _ in groups]
+    set_ids = {}
+    for text, n in collections.Counter(set_text).most_common():
+        if n >= 2 and len(text) > 4:
+            set_ids[text] = len(set_ids)
+            lines.append("Z%s=%s" % (b36(set_ids[text]), text))
+    for (ids, _sounds, tags), text in zip(groups, set_text):
+        deltas = [b36(ids[0])] + [b36(ids[i] - ids[i - 1]) for i in range(1, len(ids))]
+        ref = ("@" + b36(set_ids[text])) if text in set_ids else text
+        lines.append("%s|%s|%s" % (",".join(deltas), ref, tags))
+    body = "\n".join(lines)
+    level = "="
+    while ("]" + level + "]") in body:
+        level += "="
+    return (
+        "-- GENERATED by tools/make_spelldata.py from the local WoW %s client data (build %s).\n"
+        "-- Do not edit by hand: rerun `python tools/make_spelldata.py %s` after a game patch.\n"
+        "-- Every non-class spell with sounds: %d groups, %d sound kits. Part of the load-on-demand\n"
+        "-- SpellMuter_Data addon: loaded the first time the player searches every spell.\n"
+        "SpellMuter_RegisterSearchData(%r, %r, [%s[\n%s\n]%s])\n"
+        % (flavor, version, flavor.lower(), len(groups), len(kits), flavor, version, level, body, level)
+    )
 
 
 def render(flavor, version, entries, kits):
@@ -365,11 +461,17 @@ def main():
         product, flavor = CLIENTS[c]
         casc = Casc(args.game, product)
         print("%s (%s %s)..." % (flavor, product, casc.version))
-        entries, kits = build(casc, args.stats)
+        entries, kits, ctx = build(casc, args.stats)
         out = ROOT / ("Data_%s.lua" % flavor)
         text = render(flavor, casc.version, entries, kits)
         out.write_text(text, encoding="utf-8", newline="\n")
         print("  wrote %s: %d spells, %d sound kits, %.0f KB" % (out.name, len(entries), len(kits), len(text) / 1024))
+        groups, all_kits = build_all(casc, ctx, args.stats)
+        out = ROOT / "SpellMuter_Data" / ("Search_%s.lua" % flavor)
+        out.parent.mkdir(exist_ok=True)
+        text = render_all(flavor, casc.version, groups, all_kits)
+        out.write_text(text, encoding="utf-8", newline="\n")
+        print("  wrote SpellMuter_Data/%s: %d groups, %.0f KB" % (out.name, len(groups), len(text) / 1024))
     return 0
 
 

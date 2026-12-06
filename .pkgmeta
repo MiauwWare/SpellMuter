@@ -1,5 +1,9 @@
 package-as: SpellMuter
 
+# The search data is a separate load-on-demand addon (WoW only loads top-level folders).
+move-folders:
+  SpellMuter/SpellMuter_Data: SpellMuter_Data
+
 manual-changelog:
   filename: CHANGELOG.md
   markup-type: markdown

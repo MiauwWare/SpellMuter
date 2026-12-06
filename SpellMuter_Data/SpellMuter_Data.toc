@@ -1,0 +1,12 @@
+## Interface: 120107, 120105, 16001
+## Title: SpellMuter |cff999999(search data)|r
+## Notes: The spells SpellMuter searches besides class spells. Loaded only when you search. Made with love by Miauwware.
+## Author: Miauwware
+## Version: @project-version@
+## IconTexture: Interface\AddOns\SpellMuter\media\logo
+## Group: SpellMuter
+## LoadOnDemand: 1
+## Dependencies: SpellMuter
+
+Search_Forever.lua
+Search_Retail.lua

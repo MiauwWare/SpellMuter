@@ -1,7 +1,8 @@
 # SpellMuter — project spec for AI assistants
 
 World of Warcraft addon for **Forever** and **Retail**, one TOC and one zip
-(`## Interface: 120107, 120105, 16001`). Forever is Classic-era game rules on the **modern** client, so
+(`## Interface: 120107, 120105, 16001`), plus the load-on-demand data addon `SpellMuter_Data` in the same
+zip. Forever is Classic-era game rules on the **modern** client, so
 both clients share the modern APIs (`C_Spell`, `TooltipDataProcessor`, the `Settings` API).
 No external libraries; plain Lua/XML + Blizzard API. Sister addons (same author, same patterns):
 BagPlanner, BetterTransmog — when in doubt, do it the way BagPlanner does.
@@ -12,15 +13,16 @@ No CurseForge project yet (see RELEASING.md > One-time setup).
 
 ## What it does (user requirements — do not regress)
 
-1. **Mute any class spell's sounds** on Forever and Retail, persistently (re-applied at every login).
+1. **Mute any spell's sounds** (class spells, and through the search item effects, mounts, creature/boss
+   spells, other effects) on Forever and Retail, persistently (re-applied at every login).
 2. **Browse & search window** (`/smute`, minimap left-click): class list (own class first) + the class's
-   spells with icon and a mute checkbox; search across every class (name or spell ID); a Muted view;
+   spells with icon and a mute checkbox; search **every spell** (name or spell ID): class spells at once,
+   the rest from the search data after a typing pause, spread over frames; a Muted view;
    "Mute all listed" / "Unmute all listed" (with a confirmation).
 3. **Per-sound detail**: a spell expands into its sounds (phase label: Casting, Cast, Projectile, Impact,
    Aura, Ground effect, Channeling, Other), each with its own checkbox. Partially muted spells show a grey check.
 4. **Preview**: play a spell's sounds one by one, or a single sound. Muted sounds play for the preview too.
-5. **Mute key** (default `M`, configurable, keyboard only): hover a spell anywhere (action bars, spellbook,
-   talents, our window) and press it to toggle the whole spell. Tooltip lines show the state and the key.
+5. **No mute key / tooltip lines**: the user asked to remove them (hover + `M`). Don't bring them back.
 6. **Honest about shared sounds**: the game mutes files, not spells. Sounds shared with other spells are
    marked ("shared with N spells", tooltip lists them; "muted through X" when another spell silenced it).
 7. **All settings are findable via the Options search box.**
@@ -44,8 +46,19 @@ No CurseForge project yet (see RELEASING.md > One-time setup).
   - The script checks each table's hash and **layout hash**; a patch that changes a layout stops it with a
     message (update `LAYOUTS` from WoWDBDefs `definitions/<Table>.dbd`). DB2 FileDataIDs come from
     WoWDBDefs `manifest.json` (the root has no names for DB2s).
+  - **Every other spell** with sounds (`build_all`): grouped by (name, sounds); tagged `m` (mount,
+    `Mount.SourceSpellID`) / `i` (item, `ItemEffect.SpellID`); class spell IDs excluded (so keys never collide).
+    No names are shipped (the client has them). Written to `SpellMuter_Data/Search_<Flavor>.lua` in a compact
+    base-36 delta format (see `render_all` and the header of `SearchData.lua`): ~200 KB Forever, ~4 MB Retail.
   - Output is one Lua long string per client. `SpellData.lua` keeps only the running client's string (the other
     is dropped at load: compiling a string constant is nearly free) and parses it on first use.
+- **Search data** (`SearchData.lua`): `SpellMuter_Data` is `LoadOnDemand`; `S.Load()` loads it on the first
+  search, the Muted view, or a recompute with a muted non-class key. It is never turned into tables: lookups
+  and the search are plain `string.find` over the one string (names via `C_Spell.GetSpellName`), entries are
+  built only when shown or muted (cached). The search runs ~6 ms per frame (`C_Timer.After(0)`), max 400
+  results; a new search cancels the running one (job token). `D.GetEntry`/`D.KitFiles`/`D.KitUserKeys` fall
+  back to it, so the rest of the addon treats search entries like class entries (`e.search`, no `e.class`).
+  If the data addon is disabled/missing, `Recompute` keeps every applied file muted (no unmute, no cache save).
 - **Choice → files** (`Muter.lua`): `db.muted[key] = true` (whole spell, incl. sounds a later data update adds)
   or `{ [soundKitID] = true }`. `Recompute` builds the wanted file set and mutes/unmutes only the difference
   (`applied` = what we muted this session). The file list is cached in `db.cache` with the data version, so
@@ -55,27 +68,17 @@ No CurseForge project yet (see RELEASING.md > One-time setup).
   re-mutes after `SOUNDKIT_FINISHED` or 3.5 s (looping casting sounds), whichever is first. Event registered
   only while a preview plays; the window stops it when it closes.
 
-## Mute key (Hover.lua) — same rules as BagPlanner's hover key
-
-- `TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Spell)`, real `GameTooltip` only, `data.id`.
-  Lookup by spell ID, else by localized name (the player's class wins), cached.
-- `SetOverrideBindingClick(SpellMuterToggleButton, true, key, ...)` only while such a tooltip shows; cleared on
-  `OnTooltipCleared`/`OnHide` (sync deferred one frame), and on `PLAYER_REGEN_DISABLED`; re-synced after combat.
-- Default `M` is deliberate (bare key, "M for Mute"): the map key is lost only while a spell tooltip shows.
-
 ## Settings panel (`Settings.lua` + `Settings.xml`)
 
 Copied from BagPlanner, same rules: vertical layout + proxy settings (searchable; never a canvas layout);
-the keybind row is a custom template that inherits no Blizzard row template and declares no XML scripts
-(never `CreateKeybindingEntryInitializer`); the `OnKeyDown` capture handler exists only while capturing
-(else the frame swallows every key).
+custom rows (the credit row) inherit no Blizzard row template and declare no XML scripts.
 
 ## Performance rules
 
 - Zero work while idle: no OnUpdate, no tickers. Exceptions only while the user interacts: minimap drag
-  OnUpdate; preview timers/event while a preview plays.
-- At load: the event frame, the hidden bind button, the settings category, and `MuteSoundFile` over the cached
-  file list. Spell data parsed on first need (window, spell tooltip, mute change). Window, minimap button
+  OnUpdate; preview timers/event while a preview plays; the search's per-frame steps while it runs.
+- At load: the event frame, the settings category, and `MuteSoundFile` over the cached file list. Class data
+  parsed on first need (window, mute change); search data loaded on the first search. Window, minimap button
   (`PLAYER_LOGIN`, if enabled) and What's new window built on first use.
 - The window list is **virtual**: uniform `ROW_H`, only on-screen rows exist (searches can list hundreds).
 - `ns.FireMutesChanged` is coalesced to one call on the next frame (bulk changes).
@@ -84,23 +87,24 @@ the keybind row is a custom template that inherits no Blizzard row template and 
 
 - **`Compat.lua` is the only file that knows which client it runs on** (`flavor`, `isForever`, `isRetail`,
   `spellRanks`, spell/class/sound helpers, `CreatePanelFrame`). `Compat.flavor` also names the data set.
-- Adding a client: interface number on the TOC line, a `CLIENTS` entry in `tools/make_spelldata.py` (CASC product
-  code), a `Data_<Flavor>.lua` in the TOC, the CI check in `release.yml`, RELEASING.md > Supported clients.
+- Adding a client: interface number on both TOC lines, a `CLIENTS` entry in `tools/make_spelldata.py` (CASC product
+  code), a `Data_<Flavor>.lua` in the TOC, a `Search_<Flavor>.lua` in `SpellMuter_Data.toc`, the CI check in `release.yml`, RELEASING.md > Supported clients.
   A client without data shows a chat message instead of the window.
 
 ## Files
 
 | File | Responsibility |
 |---|---|
-| `SpellMuter.toc` | Metadata, SavedVariables, clients, compartment functions, load order (Compat → Core → SpellData → Data_Forever → Data_Retail → Muter → Preview → Hover → Window → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
+| `SpellMuter.toc` | Metadata, SavedVariables, clients, compartment functions, load order (Compat → Core → SpellData → SearchData → Data_Forever → Data_Retail → Muter → Preview → Window → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
 | `Compat.lua` | Per-client differences (see above). No events, no frames at load. |
 | `Core.lua` | DB defaults, event bus (`ns.RegisterEvent/UnregisterEvent`), `ns.OnMutesChanged/FireMutesChanged`, `ns.Print`, slash commands (`ns.RunCommand`). Calls `ns.Muter.ApplyAtLoad()` at `ADDON_LOADED`. |
-| `SpellData.lua` | `ns.RegisterSpellData`, lazy parse, lookups (`ns.SpellData`: `GetEntry/AllEntries/Classes/ClassEntries/KitFiles/KitUsers/Name/Icon/FindBySpell`), phase labels. |
+| `SpellData.lua` | `ns.RegisterSpellData`, lazy parse, lookups (`ns.SpellData`: `GetEntry/IsClassKey/AllEntries/Classes/ClassEntries/KitFiles/KitUserKeys/Name/Icon/SortName/ApplyLabels`), phase labels. |
+| `SearchData.lua` | `ns.SearchData`: `Load`, `IsLoaded`, `GetEntry`, `KitFiles`, `KitUserKeys`, `Search`/`Cancel` over the search data (global `SpellMuter_RegisterSearchData`). |
+| `SpellMuter_Data/` | Load-on-demand addon (`.pkgmeta` `move-folders` makes it a top-level folder in the zip; in dev, `AddOns/SpellMuter_Data` is a junction to it). `Search_Forever.lua` / `Search_Retail.lua` are **GENERATED**. |
 | `Data_Forever.lua`, `Data_Retail.lua` | **GENERATED** spell → sound tables (see above). |
-| `Muter.lua` | `ns.Muter`: choice → files, cache, state (`EntryState`, `IsKitChosen`, `IsKitSilenced`, `KitMutedBy`), changes (`SetEntryMuted`, `SetKitMuted`, `ToggleEntry`, `SetMany`, `UnmuteEverything`). |
+| `Muter.lua` | `ns.Muter`: choice → files, cache, state (`EntryState`, `IsKitChosen`, `IsKitSilenced`, `KitMutedBy`, `SharedWith`, `MutedCount`), changes (`SetEntryMuted`, `SetKitMuted`, `ToggleEntry`, `SetMany`, `UnmuteEverything`). |
 | `Preview.lua` | `ns.Preview`: `ToggleEntry`, `ToggleSound`, `Stop`, `IsPlaying`, `OnChange`. |
-| `Hover.lua` | Spell tooltip lines + the mute key (`ns.SyncBinding`, `ns.ToggleHovered`, `ns.SharedWith`, `ns.KeyText`). |
-| `Window.lua` | The browse window (`ns.ShowWindow(query)`, `ns.ToggleWindow`). |
+| `Window.lua` | The browse window and the search controller (`ns.ShowWindow(query)`, `ns.ToggleWindow`). |
 | `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`) + `SpellMuter_OnAddonCompartment*` globals. |
 | `ChangelogData.lua` | **GENERATED** from `CHANGELOG.md` by `tools/make_changelog.py`. Never edit by hand. |
 | `Changelog.lua` | What's new window (from BagPlanner); after an update one chat line, or the window if `showWhatsNew`. |
@@ -112,7 +116,7 @@ the keybind row is a custom template that inherits no Blizzard row template and 
 ## Saved data
 
 `SpellMuterDB` (account-wide; Forever and Retail have separate WTF folders, so separate data):
-- Settings: `keybind` (`""` = off), `showTooltip`, `showHint`, `showMinimap`, `showWhatsNew`.
+- Settings: `showMinimap`, `showWhatsNew` (`keybind`, `showTooltip`, `showHint` are removed at load).
 - `muted` (see above), `cache` (`data`, `files`).
 - UI state: `minimapAngle`, `window` (`point`, `relPoint`, `x`, `y`, `width`, `height`, `view` = class ID or
   `"muted"`), `changelogWindow`, `lastSeenVersion`.
@@ -136,6 +140,6 @@ same subset and rules as BagPlanner. New work goes under `## Unreleased`. Always
 
 - Guard APIs that might not exist on this client. Language-server warnings on guarded fallbacks and on
   Blizzard globals are expected.
-- No taint: insecure frames and hooks only; `MuteSoundFile`/`PlaySound` are not protected. Bindings only out of combat.
+- No taint: insecure frames and hooks only; `MuteSoundFile`/`PlaySound` are not protected.
 - Chat output via `ns.Print`. Only edit inside `SpellMuter/` (the AddOns folder holds third-party addons).
 - Testing is manual in game (`/reload`), on **both** clients before a release (RELEASING.md step 3).

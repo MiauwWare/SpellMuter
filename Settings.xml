@@ -6,35 +6,6 @@
 		them outside; borrowing Blizzard's row mixins makes those reads tainted (see CLAUDE.md).
 	-->
 
-	<!-- "Mute key" row: label on the left, capture button where Blizzard's controls sit. -->
-	<Frame name="SpellMuterKeybindRowTemplate" mixin="SpellMuterKeybindRowMixin" virtual="true">
-		<Size x="280" y="26"/>
-		<Layers>
-			<Layer level="OVERLAY">
-				<FontString parentKey="Text" inherits="GameFontNormal" justifyH="LEFT" wordwrap="false"/>
-			</Layer>
-		</Layers>
-		<Frames>
-			<Frame parentKey="Tooltip">
-				<Anchors>
-					<Anchor point="TOPLEFT"/>
-					<Anchor point="BOTTOMRIGHT" relativePoint="BOTTOM" x="-80"/>
-				</Anchors>
-				<Layers>
-					<Layer level="BACKGROUND">
-						<Texture parentKey="HoverBackground" inherits="HoverBackgroundTemplate"/>
-					</Layer>
-				</Layers>
-			</Frame>
-			<Button parentKey="Button" inherits="UIPanelButtonTemplate">
-				<Size x="200" y="22"/>
-				<Anchors>
-					<Anchor point="LEFT" relativePoint="CENTER" x="-80" y="0"/>
-				</Anchors>
-			</Button>
-		</Frames>
-	</Frame>
-
 	<!-- A line of text (credit). Fixed height, like Blizzard's rows. -->
 	<Frame name="SpellMuterTextRowTemplate" mixin="SpellMuterTextRowMixin" virtual="true">
 		<Size x="280" y="30"/>
