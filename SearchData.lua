@@ -217,27 +217,34 @@ function S.HasCopy(key)
     return defs and defs.lines and defs.lines[key] ~= nil or false
 end
 
--- Copies of these spells' definitions, from the loaded data, for ns.db.searchDefs. Copies already
--- made from this data are reused.
+-- { a, b, c } -> "a,b-a,c-b" in base 36 (the inverse of DecodeDeltas).
+local function EncodeDeltas(list)
+    local out, prev = {}, 0
+    for i, n in ipairs(list) do
+        out[i] = B36(n - prev)
+        prev = n
+    end
+    return table.concat(out, ",")
+end
+
+-- Copies of these spells' definitions, for ns.db.searchDefs (call with the data loaded). Written from
+-- the entries (already built for the list, or read from the copies while those are current), so
+-- muting many spells at once doesn't search the 4 MB for each.
 function S.MakeCopies(keys)
-    local old = Defs()
-    if not (old and old.lines and old.kits and old.data == dataVersion) then old = nil end
     local copies = { data = dataVersion, lines = {}, kits = {} }
     for _, key in ipairs(keys) do
-        local line = old and old.lines[key]
-        if not line then
-            local pos = FindLine(key)
-            if pos then
-                local idsText, soundText, tags = LineAt(pos):match("^([^|]*)|([^|]*)|(.*)$")
-                line = idsText .. "|" .. SoundSet(soundText) .. "|" .. tags
+        local e = S.GetEntry(key)
+        if e then
+            local sounds = {}
+            for i, s in ipairs(e.sounds) do
+                sounds[i] = s.phase .. "." .. B36(s.kit)
+                if not copies.kits[s.kit] then
+                    local files = S.KitFiles(s.kit)
+                    if #files > 0 then copies.kits[s.kit] = EncodeDeltas(files) end
+                end
             end
-        end
-        if line then
-            copies.lines[key] = line
-            for kit in gmatch(line:match("^[^|]*|([^|]*)|"), "%d+%.(%w+)") do
-                local k = tonumber(kit, 36)
-                copies.kits[k] = copies.kits[k] or (old and old.kits[k]) or Field("K" .. kit)
-            end
+            copies.lines[key] = EncodeDeltas(e.ids) .. "|" .. table.concat(sounds, ",") .. "|"
+                .. (e.mount and "m" or "") .. (e.item and "i" or "")
         end
     end
     return copies
@@ -264,25 +271,31 @@ function S.KitUserKeys(kit)
             if first then keys[#keys + 1] = tonumber(first, 36) end
         end
     end
-    -- "<phase>.<kit>" followed by "," "|" or end of line; groups and shared sets alike.
+    -- ".<kit>" followed by "," "|" or end of line ("." only appears in "<phase>.<kit>"), in groups and
+    -- shared sets alike. A plain find (memchr speed): a pattern would be tried at every byte of the 4 MB.
+    local needle = "." .. k
+    local after = #needle
     local pos = 1
     while true do
-        local s, e = find(data, "%d%." .. k .. "[,|\n]", pos)
+        local s = find(data, needle, pos, true)
         if not s then break end
-        local ls = LineStart(s)
-        if byte(data, ls) == 90 then -- "Z<n>=": every group using that set
-            local ref = "|@" .. data:match("^Z(%w+)=", ls) .. "|"
-            local p = groupsStart
-            while true do
-                local rs = find(data, ref, p, true)
-                if not rs then break end
-                Add(rs)
-                p = rs + 1
+        local c = byte(data, s + after)
+        if c == 44 or c == 124 or c == 10 then -- "," "|" "\n": this kit, not a longer one
+            local ls = LineStart(s)
+            if byte(data, ls) == 90 then -- "Z<n>=": every group using that set
+                local ref = "|@" .. data:match("^Z(%w+)=", ls) .. "|"
+                local p = groupsStart
+                while true do
+                    local rs = find(data, ref, p, true)
+                    if not rs then break end
+                    Add(rs)
+                    p = rs + 1
+                end
+            elseif ls > groupsStart then
+                Add(s)
             end
-        elseif ls > groupsStart then
-            Add(s)
         end
-        pos = e
+        pos = s + after
     end
     usersCache[kit] = keys
     return keys

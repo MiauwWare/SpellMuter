@@ -50,9 +50,9 @@ local function BuildSettings()
 
     layout:AddInitializer(CreateSettingsButtonInitializer("Spell sounds", "Open SpellMuter",
         function() if ns.ShowWindow then ns.ShowWindow() end end,
-        "Browse the spells of every class, listen to their sounds, and tick the ones to mute: a whole "
-        .. "spell, or only its casting loop, cast, impact, ... Also: left-click the minimap button or "
-        .. "type /smute.", true))
+        "Browse the spells of every class or search every spell in the game (items, mounts, creatures, ...), "
+        .. "listen to their sounds, and tick the ones to mute: a whole spell, or only its casting loop, cast, "
+        .. "impact, ... Also: left-click the minimap button or type /smute.", true))
 
     Settings.CreateCheckbox(category,
         Proxy("showMinimap", Settings.VarType.Boolean, "Show minimap button", ns.UpdateMinimapButton),
