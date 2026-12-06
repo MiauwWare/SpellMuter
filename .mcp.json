@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "wow-dev-mcp": {
+      "type": "stdio",
+      "command": "npx -y wow-dev-mcp",
+      "args": [],
+      "env": {}
+    },
+    "wow-api-mcp": {
+      "type": "stdio",
+      "command": "npx wow-api-mcp",
+      "args": [],
+      "env": {}
+    }
+  }
+}
