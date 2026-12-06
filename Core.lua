@@ -11,11 +11,6 @@ _G.SpellMuter = SM -- public handle (debugging / other addons)
 ns.CREDIT = "Made with love by Miauwware"
 
 ns.DEFAULTS = {
-    -- WoW binding string, e.g. "M", "ALT-M"; "" = disabled. Keyboard only (mouse-button bindings don't
-    -- fire over UI frames). A bare key is fine: it is only taken over while a spell tooltip is shown.
-    keybind = "M",          -- "M for Mute"; the map key is lost only while you hover a spell
-    showTooltip = true,     -- "Sounds muted" line on spell tooltips
-    showHint = true,        -- "Press M to mute its sounds" line on spell tooltips with sounds
     showMinimap = true,
     minimapAngle = 200,
     window = {},            -- browse window: point, relPoint, x, y, width, height, class
@@ -110,6 +105,8 @@ ns.RegisterEvent("ADDON_LOADED", function(_, name)
     handlers.ADDON_LOADED = nil
     ns.isNewInstall = SpellMuterDB == nil -- no "what's new" on a first install
     SpellMuterDB = ApplyDefaults(SpellMuterDB or {}, ns.DEFAULTS)
+    -- Removed before the first release: the hover mute key and its tooltip lines.
+    SpellMuterDB.keybind, SpellMuterDB.showTooltip, SpellMuterDB.showHint = nil, nil, nil
     ns.db = SpellMuterDB
     ns.Muter.ApplyAtLoad() -- re-mute (the game forgets mutes when it closes)
     if ns.OnLoaded then ns.OnLoaded() end

@@ -51,11 +51,11 @@ function D.IsAvailable() return registered ~= nil end
 -- Parse (once)
 ---------------------------------------------------------------------------
 
-local kits, entries, byKey, bySpell, byClass, kitUsers, classList
+local kits, entries, byKey, byClass, kitUsers, classList
 local tonumber, gmatch, sort = tonumber, string.gmatch, table.sort
 
 local function Parse()
-    kits, entries, byKey, bySpell, byClass, kitUsers = {}, {}, {}, {}, {}, {}
+    kits, entries, byKey, byClass, kitUsers = {}, {}, {}, {}, {}
     local text = registered and registered.text or ""
     for line in gmatch(text, "[^\n]+") do
         local tag = line:sub(1, 1)
@@ -84,7 +84,6 @@ local function Parse()
                 if e.key and #e.sounds > 0 then
                     entries[#entries + 1] = e
                     byKey[e.key] = e
-                    for _, id in ipairs(e.ids) do bySpell[id] = bySpell[id] or e end
                     local list = byClass[e.class]
                     if not list then list = {}; byClass[e.class] = list end
                     list[#list + 1] = e
@@ -93,24 +92,26 @@ local function Parse()
         end
     end
     if registered then registered.text = nil end -- parsed: let the string go
-    -- Label numbering: "Impact", "Impact 2", ... per entry
-    for _, e in ipairs(entries) do
-        local seen = {}
-        for _, s in ipairs(e.sounds) do
-            seen[s.phase] = (seen[s.phase] or 0) + 1
-            s.n = seen[s.phase]
-        end
-        for _, s in ipairs(e.sounds) do
-            s.label = D.PHASES[s.phase] or D.PHASES[8]
-            if seen[s.phase] > 1 then s.label = s.label .. " " .. s.n end
-        end
-    end
+    for _, e in ipairs(entries) do D.ApplyLabels(e) end
     -- Classes this client knows, in class ID order
     classList = {}
     for class in pairs(byClass) do
         if Compat.GetClassInfo(class) then classList[#classList + 1] = class end
     end
     sort(classList)
+end
+
+-- Sound labels: "Impact", or "Impact 1", "Impact 2", ... when a phase has several sounds.
+function D.ApplyLabels(e)
+    local count = {}
+    for _, s in ipairs(e.sounds) do
+        count[s.phase] = (count[s.phase] or 0) + 1
+        s.n = count[s.phase]
+    end
+    for _, s in ipairs(e.sounds) do
+        s.label = D.PHASES[s.phase] or D.PHASES[8]
+        if count[s.phase] > 1 then s.label = s.label .. " " .. s.n end
+    end
 end
 
 local function Ensure()
@@ -123,9 +124,16 @@ function D.Load() Ensure() end
 -- Lookups
 ---------------------------------------------------------------------------
 
+-- A class entry, or (once the search data is loaded) any other spell's entry.
 function D.GetEntry(key)
     Ensure()
-    return byKey[key]
+    return byKey[key] or ns.SearchData.GetEntry(key)
+end
+
+-- Is this a class entry (always available, no search data needed)?
+function D.IsClassKey(key)
+    Ensure()
+    return byKey[key] ~= nil
 end
 
 function D.AllEntries()
@@ -145,13 +153,29 @@ end
 
 function D.KitFiles(kit)
     Ensure()
-    return kits[kit] or {}
+    return kits[kit] or ns.SearchData.KitFiles(kit)
 end
 
--- Entries that use this sound kit (muting the kit silences it in all of them).
-function D.KitUsers(kit)
+-- Keys of the entries that use this sound kit (muting the kit silences it in all of them): class
+-- entries, plus other spells when the search data is loaded. Cached per kit until the data changes.
+local userKeys = {}
+local userKeysWithSearch -- whether userKeys includes the search data
+function D.KitUserKeys(kit)
     Ensure()
-    return kitUsers[kit] or {}
+    local withSearch = ns.SearchData.IsLoaded()
+    if userKeysWithSearch ~= withSearch then
+        wipe(userKeys)
+        userKeysWithSearch = withSearch
+    end
+    local keys = userKeys[kit]
+    if keys then return keys end
+    keys = {}
+    for _, e in ipairs(kitUsers[kit] or {}) do keys[#keys + 1] = e.key end
+    if withSearch then
+        for _, key in ipairs(ns.SearchData.KitUserKeys(kit)) do keys[#keys + 1] = key end
+    end
+    userKeys[kit] = keys
+    return keys
 end
 
 -- Localized name, icon of an entry (from its first spell ID; cached).
@@ -173,28 +197,4 @@ end
 function D.SortName(e)
     D.Name(e)
     return e.sortName
-end
-
--- The entry for a spell the player sees (tooltip, action bar): by spell ID, else by name (spells
--- learned in another way, e.g. a talent that replaces a spell, often share the base spell's name).
-local byName
-function D.FindBySpell(spellID)
-    if not spellID then return nil end
-    Ensure()
-    local e = bySpell[spellID]
-    if e then return e end
-    local name = Compat.GetSpellNameAndIcon(spellID)
-    if not name then return nil end
-    if not byName then
-        byName = {}
-        local playerClass = select(3, UnitClass("player"))
-        -- The player's own class wins when two classes share a spell name.
-        for _, entry in ipairs(entries) do
-            local n = D.Name(entry)
-            if not byName[n] or entry.class == playerClass then byName[n] = entry end
-        end
-    end
-    e = byName[name]
-    if e then bySpell[spellID] = e end
-    return e
 end

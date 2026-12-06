@@ -17,28 +17,43 @@ ns.Muter = M
 
 local MuteSoundFile, UnmuteSoundFile = MuteSoundFile, UnmuteSoundFile
 local applied = {} -- [fileID] = true: muted by us right now
+local warned      -- the "search data missing" message was shown this session
 
 ---------------------------------------------------------------------------
 -- Choice -> files
 ---------------------------------------------------------------------------
 
-local function ForEachMutedKit(fn)
+-- Mutes of spells outside the class data need the search data (load-on-demand addon): load it.
+-- Returns false if some mute can't be resolved (the data addon is disabled or missing).
+local function EnsureSearchData()
+    for key in pairs(ns.db.muted) do
+        if not D.IsClassKey(key) then
+            local ok, err = ns.SearchData.Load()
+            if not ok and not warned then
+                warned = true
+                ns.Print(err)
+            end
+            return ok
+        end
+    end
+    return true
+end
+
+-- Returns the wanted file set, and whether it is complete.
+local function WantedFiles()
+    local complete = EnsureSearchData()
+    local want = {}
     for key, choice in pairs(ns.db.muted) do
         local e = D.GetEntry(key)
         if e then
             for _, s in ipairs(e.sounds) do
-                if choice == true or (type(choice) == "table" and choice[s.kit]) then fn(e, s.kit) end
+                if choice == true or (type(choice) == "table" and choice[s.kit]) then
+                    for _, fid in ipairs(D.KitFiles(s.kit)) do want[fid] = true end
+                end
             end
         end
     end
-end
-
-local function WantedFiles()
-    local want = {}
-    ForEachMutedKit(function(_, kit)
-        for _, fid in ipairs(D.KitFiles(kit)) do want[fid] = true end
-    end)
-    return want
+    return want, complete
 end
 
 local function SaveCache(want)
@@ -50,7 +65,16 @@ end
 
 function M.Recompute()
     if not (ns.db and D.IsAvailable()) then return end
-    local want = WantedFiles()
+    local want, complete = WantedFiles()
+    if not complete then
+        -- Some mutes can't be resolved: keep everything muted now (it may belong to them), add the new
+        -- files, and keep the old cache.
+        for fid in pairs(want) do
+            if not applied[fid] then MuteSoundFile(fid); applied[fid] = true end
+        end
+        ns.FireMutesChanged()
+        return
+    end
     for fid in pairs(applied) do
         if not want[fid] then UnmuteSoundFile(fid) end
     end
@@ -106,8 +130,13 @@ end
 -- The other entries whose choice silences this kit (for "muted through X").
 function M.KitMutedBy(kit, except)
     local out = {}
-    for _, other in ipairs(D.KitUsers(kit)) do
-        if other ~= except and M.IsKitChosen(other, kit) then out[#out + 1] = other end
+    for key in pairs(ns.db.muted) do
+        local other = D.GetEntry(key)
+        if other and other ~= except and M.IsKitChosen(other, kit) then
+            for _, s in ipairs(other.sounds) do
+                if s.kit == kit then out[#out + 1] = other break end
+            end
+        end
     end
     return out
 end
@@ -125,11 +154,23 @@ function M.EntryState(e)
     return n == #e.sounds and "all" or "some"
 end
 
+-- Number of other spells that lose a sound when this spell is muted completely.
+function M.SharedWith(e)
+    local others, n = {}, 0
+    for _, s in ipairs(e.sounds) do
+        for _, key in ipairs(D.KitUserKeys(s.kit)) do
+            if key ~= e.key and not others[key] then
+                others[key] = true
+                n = n + 1
+            end
+        end
+    end
+    return n
+end
+
 function M.MutedCount()
     local n = 0
-    for key in pairs(ns.db.muted) do
-        if D.GetEntry(key) then n = n + 1 end
-    end
+    for _ in pairs(ns.db.muted) do n = n + 1 end
     return n
 end
 

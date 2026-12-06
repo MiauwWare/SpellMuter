@@ -46,6 +46,8 @@ jobs:
           echo "$line"
           echo "$line" | grep -Eq '(:|,) *16[0-9]{3}( *,|$)'  || { echo "::error::No WoW Forever (16xxx) interface in SpellMuter.toc"; exit 1; }
           echo "$line" | grep -Eq '(:|,) *1[2-9][0-9]{4}( *,|$)' || { echo "::error::No Retail (12xxxx+) interface in SpellMuter.toc"; exit 1; }
+          data=$(grep -m1 '^## Interface:' SpellMuter_Data/SpellMuter_Data.toc)
+          [ "$(echo "$data" | tr -d '\r')" = "$(echo "$line" | tr -d '\r')" ] || { echo "::error::SpellMuter_Data/SpellMuter_Data.toc must have the same Interface line as SpellMuter.toc"; exit 1; }
 
       # The spell data is generated from a local game install (tools/make_spelldata.py), so CI can't
       # rebuild it; it can only make sure both data files are there and not empty.
@@ -54,6 +56,10 @@ jobs:
           for f in Data_Forever.lua Data_Retail.lua; do
             grep -q '^S[0-9]' "$f" || { echo "::error::$f has no spells: run python tools/make_spelldata.py and commit it"; exit 1; }
             head -n1 "$f"
+          done
+          for f in SpellMuter_Data/Search_Forever.lua SpellMuter_Data/Search_Retail.lua; do
+            grep -q '^K[0-9a-z]' "$f" || { echo "::error::$f has no search data: run python tools/make_spelldata.py and commit it"; exit 1; }
+            head -c 200 "$f"; echo
           done
 
       - uses: BigWigsMods/packager@v2

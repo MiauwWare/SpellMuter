@@ -4,10 +4,13 @@
 --   [ Warrior   ]  | [+] [icon] Fireball   12 ranks                    [>] [x]
 --   [ Mage    3 ]  |      Casting   2 variations                       [>] [x]
 --   [ ...       ]  |      Impact    shared with 3 spells               [>] [ ]
---                  | [Mute all listed] [Unmute all listed]   Tip: hover a spell, press M
+--                  | [Mute all listed] [Unmute all listed]
 --
--- Left: the Muted view and every class. Right: that class's spells (or search results from every
--- class), each expandable into its sounds. Checkbox = mute; [>] = preview.
+-- Left: the Muted view and every class. Right: that class's spells (or search results), each
+-- expandable into its sounds. Checkbox = mute; [>] = preview.
+-- Search: class spells match at once; every other spell (items, mounts, creatures, effects) is searched
+-- in the search data (ns.SearchData, loaded on the first search), spread over frames, after a short
+-- typing pause. Its results are appended below the class spells.
 -- The list is virtual: one uniform row height, and only the rows on screen exist (a class can have
 -- 150 spells, a search several hundred). Built on first open; listens to nothing while hidden.
 
@@ -37,7 +40,12 @@ local listed = {}      -- the entries listed (for the bulk buttons)
 local expanded = {}    -- [entry.key] = true
 local rows = {}        -- visible row frames
 local sideButtons = {}
-local Refresh, UpdateRows, QueueRefresh
+local Refresh, UpdateRows, QueueRefresh, StopSearch, RestartSearch
+local S = ns.SearchData
+local SEARCH_DELAY = 0.35 -- typing pause before the search over every spell starts
+-- The search over every spell, for the current searchText:
+local search = { state = nil, results = {}, truncated = false, err = nil, timer = nil }
+-- state: nil (no search text) | "waiting" (typing) | "running" | "done" | "error"
 
 ---------------------------------------------------------------------------
 -- Helpers
@@ -51,12 +59,13 @@ local function ClassLabel(class)
 end
 
 local function ByName(a, b)
-    if a.pet ~= b.pet then return not a.pet end
+    if not a.pet ~= not b.pet then return not a.pet end
     return D.SortName(a) < D.SortName(b)
 end
 
-local function ByClassThenName(a, b)
-    if a.class ~= b.class then return a.class < b.class end
+local function ByClassThenName(a, b) -- spells outside the class data (no class) last
+    local ca, cb = a.class or 999, b.class or 999
+    if ca ~= cb then return ca < cb end
     return ByName(a, b)
 end
 
@@ -90,8 +99,12 @@ local function Collect()
             if hit and Compat.GetClassInfo(e.class) then source[#source + 1] = e end
         end
         table.sort(source, ByClassThenName)
+        for _, e in ipairs(search.results) do source[#source + 1] = e end -- sorted when complete
     elseif view == MUTED_VIEW then
         source = {}
+        for key in pairs(ns.db.muted) do
+            if not D.IsClassKey(key) then S.Load() break end -- a muted non-class spell: needs the data
+        end
         for key in pairs(ns.db.muted) do
             local e = D.GetEntry(key)
             if e then source[#source + 1] = e end
@@ -120,7 +133,7 @@ local function SharedText(e, s)
     if #by > 0 and not M.IsKitChosen(e, s.kit) then
         return ("|cff6fb6ffmuted through %s|r"):format(D.Name(by[1]))
     end
-    local users = #D.KitUsers(s.kit) - 1
+    local users = #D.KitUserKeys(s.kit) - 1
     if users > 0 then return ("|cffffa040shared with %s|r"):format(Plural(users, "spell")) end
     return ""
 end
@@ -164,9 +177,14 @@ local function FillRow(row, item)
         row.Name:SetFontObject("GameFontNormal")
         row.Name:SetText(D.Name(e))
         local bits = {}
-        if searchText ~= "" or view == MUTED_VIEW then bits[#bits + 1] = (ClassLabel(e.class)) end
-        if e.pet then bits[#bits + 1] = "|cff9a9a9aPet|r" end
-        if Compat.spellRanks and #e.ids > 1 then bits[#bits + 1] = ("|cff9a9a9a%d ranks|r"):format(#e.ids) end
+        if e.search then
+            bits[#bits + 1] = e.mount and "|cffa0d0ffMount|r" or e.item and "|cffa0d0ffItem|r" or "|cffa0a0a0Other|r"
+            if #e.ids > 1 then bits[#bits + 1] = ("|cff9a9a9a%d versions|r"):format(#e.ids) end
+        else
+            if searchText ~= "" or view == MUTED_VIEW then bits[#bits + 1] = (ClassLabel(e.class)) end
+            if e.pet then bits[#bits + 1] = "|cff9a9a9aPet|r" end
+            if Compat.spellRanks and #e.ids > 1 then bits[#bits + 1] = ("|cff9a9a9a%d ranks|r"):format(#e.ids) end
+        end
         bits[#bits + 1] = ("|cff707070%s|r"):format(Plural(#e.sounds, "sound"))
         row.Sub:SetText(table.concat(bits, "   "))
         SetCheck(row.Check, M.EntryState(e))
@@ -191,30 +209,30 @@ local function RowOnEnter(row)
         if nfiles > 1 then
             GameTooltip:AddLine(("The game picks one of %d variations each time."):format(nfiles), 0.7, 0.7, 0.7, true)
         end
-        local users = D.KitUsers(s.kit)
+        local users = D.KitUserKeys(s.kit)
         if #users > 1 then
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(("Also used by %s (muting it silences them too):"):format(Plural(#users - 1, "other spell")), 1, 0.63, 0.25, true)
             local shown = 0
-            for _, other in ipairs(users) do
-                if other ~= e then
+            for _, key in ipairs(users) do
+                local other = key ~= e.key and D.GetEntry(key)
+                if other then
                     shown = shown + 1
                     if shown > 10 then
                         GameTooltip:AddLine(("  ... and %d more"):format(#users - 1 - 10), 0.7, 0.7, 0.7)
                         break
                     end
-                    GameTooltip:AddLine("  " .. D.Name(other) .. "  " .. (ClassLabel(other.class)), 1, 1, 1)
+                    GameTooltip:AddLine("  " .. D.Name(other) .. "  " .. (other.class and ClassLabel(other.class) or ""), 1, 1, 1)
                 end
             end
         end
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine("|cffffd200Checkbox|r  mute this sound   |cffffd200[>]|r  listen", 0.8, 0.8, 0.8)
     else
-        -- The spell's own tooltip; it also enables the mute key (Hover.lua) while it shows.
         GameTooltip:SetSpellByID(e.key)
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine("|cffffd200Click|r  show its sounds   |cffffd200Shift-click|r  link in chat", 0.8, 0.8, 0.8)
-        local shared = ns.SharedWith(e)
+        local shared = M.SharedWith(e)
         if shared > 0 then
             GameTooltip:AddLine(("Shares sounds with %s: muting the whole spell silences those sounds there too. Expand it to mute single sounds."):format(
                 Plural(shared, "other spell")), 1, 0.63, 0.25, true)
@@ -433,13 +451,10 @@ local function BuildSidebar()
 end
 
 local function UpdateSidebar()
-    local perClass, total = {}, 0
+    local perClass, total = {}, M.MutedCount()
     for key in pairs(ns.db.muted) do
-        local e = D.GetEntry(key)
-        if e then
-            perClass[e.class] = (perClass[e.class] or 0) + 1
-            total = total + 1
-        end
+        local e = D.IsClassKey(key) and D.GetEntry(key)
+        if e then perClass[e.class] = (perClass[e.class] or 0) + 1 end
     end
     for _, b in ipairs(sideButtons) do
         local selected = searchText == "" and b.view == view
@@ -468,7 +483,11 @@ function Refresh()
     end
     local title
     if searchText ~= "" then
-        title = ("%s for \"%s\""):format(Plural(#listed, "result"), searchText)
+        if search.state == "waiting" or search.state == "running" then
+            title = ("Searching every spell... %s"):format(Plural(#listed, "result"))
+        else
+            title = ("%s for \"%s\""):format(Plural(#listed, "result"), searchText)
+        end
     elseif view == MUTED_VIEW then
         title = ("%s muted"):format(Plural(#listed, "spell"))
     else
@@ -477,18 +496,31 @@ function Refresh()
     frame.Summary:SetText(title)
 
     local empty
-    if #listed == 0 then
+    if searchText ~= "" and search.state == "error" then
+        empty = search.err -- class results (if any) are listed; the message goes on top of nothing
+        if #listed > 0 then empty = nil; frame.Summary:SetText(title .. "  |cffff6060(class spells only)|r") end
+    end
+    if #listed == 0 and not empty then
         if searchText ~= "" then
-            empty = ("No class spell with sounds matches \"%s\"."):format(searchText)
+            if search.state == "waiting" or search.state == "running" then
+                empty = "Searching every spell..."
+            else
+                empty = ("No spell with sounds matches \"%s\"."):format(searchText)
+            end
         elseif view == MUTED_VIEW then
-            empty = "Nothing is muted yet.\n\nPick a class on the left and tick the spells to silence, or hover a "
-                .. "spell on your action bars or in your spellbook and press " .. ns.KeyText(ns.db.keybind ~= "" and ns.db.keybind or "M") .. "."
+            empty = "Nothing is muted yet.\n\nPick a class on the left and tick the spells to silence, or search for a spell above."
         else
             empty = "No spells with sounds found for this class."
         end
     end
     frame.Empty:SetText(empty or "")
     frame.Empty:SetShown(empty ~= nil)
+    -- Footer tip, or a note when the search over every spell stopped at its result limit.
+    if searchText ~= "" and search.state == "done" and search.truncated then
+        frame.Tip:SetText(("|cffffd200Only the first %d other spells are listed: type more of the name.|r"):format(S.MAX_RESULTS))
+    else
+        frame.Tip:SetText("Muting a sound silences it for every player")
+    end
     frame.MuteAll:SetEnabled(fullyMuted < #listed)
     frame.UnmuteAll:SetEnabled(mutedHere > 0)
     UpdateRows()
@@ -510,6 +542,47 @@ end)
 P.OnChange(function()
     if frame and frame:IsShown() then UpdateRows() end
 end)
+
+---------------------------------------------------------------------------
+-- Search over every spell
+---------------------------------------------------------------------------
+
+function StopSearch()
+    S.Cancel()
+    if search.timer then search.timer:Cancel() search.timer = nil end
+    if search.state == "waiting" or search.state == "running" then search.state = nil end
+end
+
+local function StartSearch(text)
+    search.timer = nil
+    if text ~= searchText then return end
+    search.state = "running"
+    local ok, err = S.Search(text,
+        function(results)
+            search.results = results
+            QueueRefresh()
+        end,
+        function(results, truncated)
+            table.sort(results, ByName)
+            search.results, search.truncated, search.state = results, truncated, "done"
+            QueueRefresh()
+        end)
+    if not ok then search.state, search.err = "error", err end
+    QueueRefresh()
+end
+
+-- The search text changed: class results show at once, the rest after a short typing pause.
+function RestartSearch()
+    StopSearch()
+    search.results, search.truncated, search.err = {}, false, nil
+    if searchText == "" then
+        search.state = nil
+        return
+    end
+    search.state = "waiting"
+    local text = searchText
+    search.timer = C_Timer.NewTimer(SEARCH_DELAY, function() StartSearch(text) end)
+end
 
 ---------------------------------------------------------------------------
 -- Bulk buttons
@@ -595,23 +668,24 @@ local function CreateWindow()
     local left = SIDEBAR_W + 16
 
     -- Search
-    local search = CreateFrame("EditBox", nil, frame, "SearchBoxTemplate")
-    search:SetSize(220, 20)
-    search:SetPoint("TOPLEFT", left + 6, -top)
-    search:SetAutoFocus(false)
-    if search.Instructions then search.Instructions:SetText("Search every class") end
-    search:HookScript("OnTextChanged", function(box)
-        local text = strtrim(box:GetText() or "")
+    local box = CreateFrame("EditBox", nil, frame, "SearchBoxTemplate")
+    box:SetSize(220, 20)
+    box:SetPoint("TOPLEFT", left + 6, -top)
+    box:SetAutoFocus(false)
+    if box.Instructions then box.Instructions:SetText("Search every spell") end
+    box:HookScript("OnTextChanged", function(b)
+        local text = strtrim(b:GetText() or "")
         if text ~= searchText then
             searchText = text
             frame.Scroll:SetVerticalScroll(0)
+            RestartSearch()
             Refresh()
         end
     end)
-    frame.Search = search
+    frame.Search = box
 
     frame.Summary = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    frame.Summary:SetPoint("LEFT", search, "RIGHT", 14, 0)
+    frame.Summary:SetPoint("LEFT", box, "RIGHT", 14, 0)
     frame.Summary:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
     frame.Summary:SetJustifyH("RIGHT")
     frame.Summary:SetWordWrap(false)
@@ -678,13 +752,12 @@ local function CreateWindow()
     BuildSidebar()
 
     frame:SetScript("OnShow", function()
-        local key = ns.db.keybind
-        frame.Tip:SetText(key ~= "" and ("Tip: hover any spell and press %s to mute it"):format(ns.KeyText(key))
-            or "Tip: set a mute key in the settings")
+        if searchText ~= "" and search.state == nil then RestartSearch() end -- stopped when hidden
         Refresh()
     end)
     frame:SetScript("OnHide", function()
         P.Stop()
+        StopSearch()
         if GameTooltip:GetOwner() and GameTooltip:GetOwner():GetParent() == content then GameTooltip:Hide() end
     end)
 

@@ -68,9 +68,11 @@ Let the Battle.net launcher finish updating both games, then:
 python tools/make_spelldata.py --stats     # both clients; or: forever / retail
 ```
 
-It reads `D:\World of Warcraft` (use `--game "<path>"` for another folder) and rewrites `Data_Forever.lua`
-and `Data_Retail.lua`. The first line of each file names the build it came from. Check the counts look sane
-(every class present, similar numbers to the last run) and commit both files.
+It reads `D:\World of Warcraft` (use `--game "<path>"` for another folder) and rewrites `Data_Forever.lua`,
+`Data_Retail.lua` (class spells) and `SpellMuter_Data/Search_Forever.lua`, `SpellMuter_Data/Search_Retail.lua`
+(every other spell with sounds, for the search). The first line of each file names the build it came from.
+Check the counts look sane (every class present, similar numbers and file sizes to the last run: about
+200 KB for Forever's search data, 4 MB for Retail's) and commit all four files.
 
 If it stops with *"layout ... is unknown to this script"*, the patch changed a game table: look up the table's
 new `LAYOUT` block in [WoWDBDefs](https://github.com/wowdev/WoWDBDefs/tree/master/definitions) and update
@@ -80,7 +82,9 @@ counted, `relation` fields come from the relationship map).
 ## 4. Test in game
 
 Test on **both** clients: `_forever_/Interface/AddOns/SpellMuter` and `_retail_/Interface/AddOns/SpellMuter`
-(on Forever: `switch-addons.ps1 -Mode Dev`; on Retail copy or link the folder: `mklink /J`). `/smute help`
+(on Forever: `switch-addons.ps1 -Mode Dev`; on Retail copy or link the folder: `mklink /J`). The search data
+must sit next to it as its own folder, like in the release zip: `AddOns/SpellMuter_Data` is a junction to
+`SpellMuter/SpellMuter_Data` (`mklink /J`). `/smute help`
 prints which client the addon thinks it is on. `/reload`, and check at least:
 
 - [ ] No Lua errors on login or `/reload` (turn on `/console scriptErrors 1`).
@@ -89,13 +93,16 @@ prints which client the addon thinks it is on. `/reload`, and check at least:
 - [ ] Expand a spell: its sounds are listed; mute only one (grey check on the spell); preview each sound
       (also a muted one); preview the whole spell, and stop it.
 - [ ] Hover a shared sound: tooltip lists the other spells; mute it, open one of those: *muted through ...*.
-- [ ] Search by name and by spell ID; the Muted view; *Mute all listed* / *Unmute all listed* (confirmation).
-- [ ] Hover a spell on your action bar and press `M`: chat line, tooltip line; again: unmuted. In combat: `M`
-      opens the map.
+- [ ] Search by name and by spell ID: class spells at once, then *Searching every spell...* and item / mount /
+      other spells below (e.g. a mount's name, a boss spell, "hearthstone"); the frame rate stays smooth while it
+      searches. A short query like "a" stops at the result limit with the footer note.
+- [ ] Mute a non-class spell, `/reload`: still muted, listed in the Muted view.
+- [ ] Disable *SpellMuter (search data)* in the AddOns list: searching shows class spells and the message.
+- [ ] The Muted view; *Mute all listed* / *Unmute all listed* (confirmation).
 - [ ] Log out completely and back in: muted spells are still silent.
 - [ ] Minimap button: left-click window, right-click settings, Shift-click what's new, drag; addons menu entry.
 - [ ] Esc > Options > AddOns > SpellMuter opens; searching "mute" finds the settings; typing in the search box
-      works (no key swallowing); the key capture works.
+      works (no key swallowing).
 - [ ] `/smute changelog` shows the new notes correctly.
 - [ ] Anything specific to the changes in this release.
 
@@ -153,8 +160,8 @@ git push origin main
 git push origin v1.2.0
 ```
 
-**"Check spell data" failed.** A `Data_*.lua` file is missing or empty: run `python tools/make_spelldata.py`
-and commit.
+**"Check spell data" failed.** A `Data_*.lua` or `SpellMuter_Data/Search_*.lua` file is missing or empty: run
+`python tools/make_spelldata.py` and commit.
 
 **"Check supported clients in TOC" failed.** The `## Interface:` line lost its Forever (16xxx) or Retail
 (12xxxx) number. Put it back.
@@ -174,10 +181,12 @@ One TOC, one zip. `SpellMuter.toc` lists every client on one line:
 ## Interface: 120107, 120105, 16001
 ```
 
-| Number | Client | CASC product | Data file |
+| Number | Client | CASC product | Data files |
 |---|---|---|---|
-| `12xxxx` | Retail (Midnight) | `wow` | `Data_Retail.lua` |
-| `16xxx` | WoW Forever | `wowf` | `Data_Forever.lua` |
+| `12xxxx` | Retail (Midnight) | `wow` | `Data_Retail.lua`, `SpellMuter_Data/Search_Retail.lua` |
+| `16xxx` | WoW Forever | `wowf` | `Data_Forever.lua`, `SpellMuter_Data/Search_Forever.lua` |
+
+The `## Interface:` line of `SpellMuter_Data/SpellMuter_Data.toc` must match the main TOC's.
 
 **When a client patches**, its interface number changes and players there see the addon as *out of date*
 until a release carries the new number (`/dump select(4, GetBuildInfo())` in game). Add it to the line, update

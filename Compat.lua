@@ -41,6 +41,12 @@ function Compat.GetSpellNameAndIcon(spellID)
     end
 end
 
+-- Just the name (fast path for searching many spells).
+function Compat.GetSpellName(spellID)
+    if C_Spell and C_Spell.GetSpellName then return C_Spell.GetSpellName(spellID) end
+    return (Compat.GetSpellNameAndIcon(spellID))
+end
+
 ---------------------------------------------------------------------------
 -- Classes
 ---------------------------------------------------------------------------
