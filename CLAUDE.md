@@ -54,8 +54,8 @@ No CurseForge project yet (see RELEASING.md > One-time setup).
     is dropped at load: compiling a string constant is nearly free) and parses it on first use.
 - **Search data** (`SearchData.lua`): `SpellMuter_Data` is `LoadOnDemand` and loaded **only to search**
   (an addon can't be unloaded; it stays until `/reload`). The muted non-class spells' definitions are copied
-  into `db.searchDefs` (`MakeCopies`, refreshed by every `Recompute` while the data is loaded, reused when
-  already made from this data version), so mutes, the Muted view and logins (also after a patch) work without
+  into `db.searchDefs` (`MakeCopies`, rewritten by every `Recompute` while the data is loaded, from the
+  entries, so no 4 MB search per spell), so mutes, the Muted view and logins (also after a patch) work without
   it; when it loads, `Muter.OnSearchDataLoaded` recomputes if a copy is stale. The data is never turned into
   tables: lookups and the search are `string.find` over the one string (the generator writes its leading and
   trailing `"
@@ -64,7 +64,8 @@ No CurseForge project yet (see RELEASING.md > One-time setup).
   Search: 3+ letters (or a spell ID), ~6 ms per frame (`C_Timer.After(0)`), a new search cancels the running
   one (job token); ranked (exact > prefix > word start > anywhere; internal names like `[DNT]` last); the best
   400 are kept (`Keep`), sorted by name within a rank. ID search stops early (groups are sorted by first ID).
-  `D.GetEntry`/`D.KitFiles`/`D.KitUserKeys` fall back to it, so the rest of the addon treats search entries
+  Lookups in the 4 MB are plain finds (memchr speed), never patterns (tried at every byte), except the
+  search's per-line step. `D.GetEntry`/`D.KitFiles`/`D.KitUserKeys` fall back to it, so the rest of the addon treats search entries
   like class entries (`e.search`, no `e.class`; compare entries by `key`, not identity: caches are rebuilt).
   Shared-sound counts include non-class spells only while the data is loaded.
   If the data addon is disabled/missing, `Recompute` keeps every applied file muted (no unmute, no cache save).
