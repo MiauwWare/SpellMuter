@@ -14,7 +14,7 @@ ns.DEFAULTS = {
     showMinimap = true,
     minimapAngle = 200,
     window = {},            -- browse window: point, relPoint, x, y, width, height, class
-    showWhatsNew = false,   -- opt-in: open the What's new window once after an update (else a chat line)
+    showWhatsNew = true,    -- open the What's new window once after an update (off: a chat line)
     changelogWindow = {},
     -- Mutes, keyed by the spell entry's key (its lowest spell ID, see SpellData.lua):
     --   true                    the whole spell (every sound it has, now and after data updates)
@@ -26,6 +26,7 @@ ns.DEFAULTS = {
     -- searchDefs (no default): copies of the muted non-class spells' definitions, so they need no search
     --   data (SearchData.lua): { data = "<build>", lines = { [key] = "..." }, kits = { [kit] = "..." } }
     -- lastSeenVersion (no default): the addon version the player last logged in with
+    -- whatsNewTurnedOn (no default): showWhatsNew was turned on once, for everyone
 }
 
 ---------------------------------------------------------------------------
@@ -107,6 +108,9 @@ ns.RegisterEvent("ADDON_LOADED", function(_, name)
     handlers.ADDON_LOADED = nil
     ns.isNewInstall = SpellMuterDB == nil -- no "what's new" on a first install
     SpellMuterDB = ApplyDefaults(SpellMuterDB or {}, ns.DEFAULTS)
+    -- showWhatsNew was off by default at first, and that "off" is saved for everyone who has the addon.
+    -- Turn it on once; a player who turns it off after this keeps it off.
+    if not SpellMuterDB.whatsNewTurnedOn then SpellMuterDB.whatsNewTurnedOn, SpellMuterDB.showWhatsNew = true, true end
     -- Removed before the first release: the hover mute key and its tooltip lines.
     SpellMuterDB.keybind, SpellMuterDB.showTooltip, SpellMuterDB.showHint = nil, nil, nil
     ns.db = SpellMuterDB

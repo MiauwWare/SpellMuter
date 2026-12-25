@@ -46,7 +46,7 @@ Options search box.
 - Button to open SpellMuter
 - Minimap button (SpellMuter is also in the addons menu next to the minimap)
 - Button to unmute everything
-- What's new window after an update (off by default: a chat line instead)
+- What's new window after an update (or just a chat line)
 
 ## Commands
 

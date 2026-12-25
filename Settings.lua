@@ -68,8 +68,8 @@ local function BuildSettings()
 
     Settings.CreateCheckbox(category,
         Proxy("showWhatsNew", Settings.VarType.Boolean, "Show what's new after an update"),
-        "Open the What's new window once after SpellMuter is updated. Off by default: you then get a "
-        .. "single chat line after an update, and /smute changelog opens the window.")
+        "Open the What's new window once after SpellMuter is updated.\n\nWhen off, you get a single chat "
+        .. "line instead, and /smute changelog opens the window.")
 
     layout:AddInitializer(CreateSettingsButtonInitializer("What's new / changelog", "Open changelog",
         function() if ns.ShowChangelog then ns.ShowChangelog() end end,

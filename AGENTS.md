@@ -117,7 +117,7 @@ custom rows (the credit row) inherit no Blizzard row template and declare no XML
 | `Window.lua` | The browse window and the search controller (`ns.ShowWindow(query)`, `ns.ToggleWindow`). |
 | `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`) + `SpellMuter_OnAddonCompartment*` globals. |
 | `ChangelogData.lua` | **GENERATED** from `CHANGELOG.md` by `tools/make_changelog.py`. Never edit by hand. |
-| `Changelog.lua` | What's new window (from BagPlanner); after an update one chat line, or the window if `showWhatsNew`. |
+| `Changelog.lua` | What's new window: one line per change, details (and picture) on click, everything since the player's last version merged after an update; "All versions" is one list, indented by major > minor > patches; the same file in all of Miauwware's addons except `COMMAND`; after an update it opens once, or one chat line if `showWhatsNew` is off (default on). |
 | `Settings.xml` / `Settings.lua` | Row templates, settings category, `ns.OpenSettings`. |
 | `tools/casc.py`, `tools/make_spelldata.py` | Data generator (Python 3.8+, no dependencies, reads `D:\World of Warcraft` by default; `--game` for another path). Not shipped. |
 | `tools/make_logo.py` | Logo generator (gold cat-eared speaker, red mute cross, sparkles, purple tile). Rerun after editing; never hand-edit outputs. |
@@ -129,7 +129,7 @@ custom rows (the credit row) inherit no Blizzard row template and declare no XML
 - Settings: `showMinimap`, `showWhatsNew` (`keybind`, `showTooltip`, `showHint` are removed at load).
 - `muted` (see above), `cache` (`data`, `files`), `searchDefs` (copies of muted non-class spells, see above).
 - UI state: `minimapAngle`, `window` (`point`, `relPoint`, `x`, `y`, `width`, `height`, `view` = class ID or
-  `"muted"`), `changelogWindow`, `lastSeenVersion`.
+  `"muted"`), `changelogWindow`, `lastSeenVersion`, `whatsNewTurnedOn` (`showWhatsNew` was turned on once for existing players).
 - New settings: add to `ns.DEFAULTS` (Core.lua) and a `Proxy(...)` row in Settings.lua.
 
 ## Slash commands
@@ -145,6 +145,10 @@ release, and never push to `main`, without the user's explicit go-ahead for that
 Changelog: `CHANGELOG.md` is the single source (CurseForge + in-game What's new via `ChangelogData.lua`),
 same subset and rules as BagPlanner. New work goes under `## Unreleased`. Always run
 `python tools/make_changelog.py` after editing it.
+
+Each note is one line in the window: `- **Name.** One short sentence.` Everything after that sentence, and nested
+bullets, show when the player opens the line; end them with `Where: ...`. Pictures are optional:
+`media/whats-new/<name-in-lower-case-with-dashes>.jpg`, 512x256 or 1024x512; icons for new features: `tools/whats_new_icons.json`.
 
 ## Conventions
 

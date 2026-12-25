@@ -3,20 +3,42 @@
 local _, ns = ...
 
 -- Wrapped in a function: these tables are only built when the What's new window first opens.
--- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
+-- Newest first. Items: name (may be missing), line (its one sentence), more (details), icon, picture.
 function ns.GetChangelogData()
 	return {
-		{ version = "v1.0.0", date = "2026-12-06", blocks = {
-			{ "p", "|cffffd100First version.|r Mute the sounds of any spell, on WoW Forever and Retail." },
-			{ "h", "New" },
-			{ "li", 1, "|cffffd100SpellMuter window|r (|cff8fd3ff/smute|r, or left-click the minimap button): every class in a list on the left, their spells on the right, your own class first." },
-			{ "li", 2, "|cffffd100Search every spell|r in the game by name or spell ID: class spells, and also item effects, mounts, creature and boss spells, and other spell effects. Best matches first." },
-			{ "li", 2, "Tick a spell to |cffffd100mute all its sounds|r, or click it to see its sounds (casting loop, cast, projectile, impact, aura, ...) and mute only the ones that bother you." },
-			{ "li", 2, "|cffffd100Listen|r to a spell's sounds, or a single sound, before you mute it. Muted sounds play for the preview too." },
-			{ "li", 2, "Sounds that other spells share are marked, with a list of those spells, because muting a sound silences it everywhere." },
-			{ "li", 2, "|cffffd100Muted|r view with everything you muted, and buttons to mute or unmute every spell listed." },
-			{ "li", 1, "Mutes are remembered for your whole account and come back by themselves every time you log in." },
-			{ "li", 1, "Minimap button and an entry in the addons menu next to the minimap." },
-		} },
+		{ version = "Unreleased", date = nil,
+			sections = {
+				{ title = "Improved", items = {
+					{ name = "A new What's new window", line = "It shows the changes at a glance and opens by itself after an update.", more = {
+						"Click a line to read more about it.",
+						"The \"All versions\" button takes you to the notes of any earlier version.",
+						"It is now on for everyone. To turn it off, untick \"Show this after an update\" at the bottom of the window. It then stays off.",
+					} },
+				} },
+			} },
+		{ version = "v1.0.0", date = "2026-12-06",
+			text = { "|cffffd100First version.|r Mute the sounds of any spell, on WoW Forever and Retail." },
+			sections = {
+				{ title = "New", items = {
+					{ name = "SpellMuter window", line = "Every class in a list on the left, their spells on the right, your own class first.", icon = 135975, more = {
+						"Where: |cff8fd3ff/smute|r, or left-click the minimap button.",
+					} },
+					{ name = "Search every spell", line = "Find any spell in the game by name or spell ID.", icon = 134442, more = {
+						"Class spells, and also item effects, mounts, creature and boss spells, and other spell effects. Best matches first.",
+					} },
+					{ name = "Mute all of a spell's sounds, or just one", line = "Tick a spell to mute it, or click it to pick from its sounds.", icon = 133706, more = {
+						"You see each sound (casting loop, cast, projectile, impact, aura, ...) and mute only the ones that bother you.",
+						"Sounds that other spells share are marked, with a list of those spells, because muting a sound silences it everywhere.",
+					} },
+					{ name = "Listen before you mute", line = "Play all of a spell's sounds, or a single one.", icon = 133854, more = {
+						"Muted sounds play for the preview too.",
+					} },
+					{ name = "Muted view", line = "Everything you muted, in one list.", icon = 134939, more = {
+						"It has buttons to mute or unmute every spell listed.",
+					} },
+					{ name = "Mutes are remembered", line = "They come back by themselves every time you log in, for your whole account.", icon = 133740 },
+					{ name = "Minimap button", line = "There is also an entry in the addons menu next to the minimap.", icon = 134376 },
+				} },
+			} },
 	}
 end
