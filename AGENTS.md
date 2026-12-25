@@ -117,7 +117,7 @@ custom rows (the credit row) inherit no Blizzard row template and declare no XML
 | `Window.lua` | The browse window and the search controller (`ns.ShowWindow(query)`, `ns.ToggleWindow`). |
 | `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`) + `SpellMuter_OnAddonCompartment*` globals. |
 | `ChangelogData.lua` | **GENERATED** from `CHANGELOG.md` by `tools/make_changelog.py`. Never edit by hand. |
-| `Changelog.lua` | What's new window: one line per change, details (and picture) on click, everything since the player's last version merged after an update; "All versions" is one list, indented by major > minor > patches; the same file in all of Miauwware's addons except `COMMAND`; after an update it opens once, or one chat line if `showWhatsNew` is off (default on). |
+| `Changelog.lua` | What's new window: one line per change, details (and picture) on click, everything since the player's last version merged after an update; "All versions" is one flat list, newest first; the same file in all of Miauwware's addons except `COMMAND`; after an update it opens once, or one chat line if `showWhatsNew` is off (default on). |
 | `Settings.xml` / `Settings.lua` | Row templates, settings category, `ns.OpenSettings`. |
 | `tools/casc.py`, `tools/make_spelldata.py` | Data generator (Python 3.8+, no dependencies, reads `D:\World of Warcraft` by default; `--game` for another path). Not shipped. |
 | `tools/make_logo.py` | Logo generator (gold cat-eared speaker, red mute cross, sparkles, purple tile). Rerun after editing; never hand-edit outputs. |
