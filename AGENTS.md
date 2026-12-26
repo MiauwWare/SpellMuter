@@ -118,6 +118,8 @@ custom rows (the credit row) inherit no Blizzard row template and declare no XML
 | `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`) + `SpellMuter_OnAddonCompartment*` globals. |
 | `ChangelogData.lua` | **GENERATED** from `CHANGELOG.md` by `tools/make_changelog.py`. Never edit by hand. |
 | `Changelog.lua` | What's new window: one line per change, details (and picture) on click, everything since the player's last version merged after an update; "All versions" is one flat list, newest first; the same file in all of Miauwware's addons except `COMMAND`; after an update it opens once, or one chat line if `showWhatsNew` is off (default on). |
+| `README.md` | Short on purpose: what it is, how to start, links. Only changes for a big new feature. Not the place for details. |
+| `docs/GUIDE.md` | How every feature, command and setting works **now**. Update it when behavior changes. Not shipped. |
 | `Settings.xml` / `Settings.lua` | Row templates, settings category, `ns.OpenSettings`. |
 | `tools/casc.py`, `tools/make_spelldata.py` | Data generator (Python 3.8+, no dependencies, reads `D:\World of Warcraft` by default; `--game` for another path). Not shipped. |
 | `tools/make_logo.py` | Logo generator (gold cat-eared speaker, red mute cross, sparkles, purple tile). Rerun after editing; never hand-edit outputs. |
@@ -140,15 +142,24 @@ custom rows (the credit row) inherit no Blizzard row template and declare no XML
 ## Releasing (CurseForge + GitHub)
 
 **Follow [RELEASING.md](RELEASING.md)**. Pushing a release tag publishes to all players: never tag or push a
-release, and never push to `main`, without the user's explicit go-ahead for that version.
+release, and never push to `main`, without the user's explicit go-ahead for that version. Beta tags (`vX.Y.Z-beta1`)
+go to testers only (RELEASING.md > Beta versions for testers) and need the same go-ahead.
 
 Changelog: `CHANGELOG.md` is the single source (CurseForge + in-game What's new via `ChangelogData.lua`),
 same subset and rules as BagPlanner. New work goes under `## Unreleased`. Always run
 `python tools/make_changelog.py` after editing it.
 
+**Make it look as nice as it can (user requirement, for every note and every release):** every note under New has a fitting icon
+in `tools/whats_new_icons.json`, not the same one as its neighbors (`make_changelog.py --check` fails without one). **Before a
+release or a beta**, go through all its notes: wherever a player would like to see it, the note gets a picture (the script lists the
+New notes without one). Bring the way the screenshots are made up to date first: what to show and how is written down in
+RELEASING.md > Update the changelog. Look at every picture before it goes out.
+
 Each note is one line in the window: `- **Name.** One short sentence.` Everything after that sentence, and nested
 bullets, show when the player opens the line; end them with `Where: ...`. Pictures are optional:
 `media/whats-new/<name-in-lower-case-with-dashes>.jpg`, 512x256 or 1024x512; icons for new features: `tools/whats_new_icons.json`.
+The script adds the picture links below the notes in `CHANGELOG.md` itself; never write them by hand, and never move or
+rename a released picture in `media/whats-new/` (CurseForge loads them from the main branch).
 
 ## Conventions
 
