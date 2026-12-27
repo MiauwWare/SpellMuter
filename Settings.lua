@@ -1,6 +1,6 @@
 -- SpellMuter: Settings (Esc > Options > AddOns > SpellMuter)
 -- Built on Blizzard's vertical settings layout so every option shows up in the Options search box.
--- Rows are created lazily by Blizzard (only when viewed). Same patterns as BagPlanner (see AGENTS.md).
+-- Rows are created lazily by Blizzard (only when viewed). Rules for this page: the AddOns folder's AGENTS.md.
 
 local _, ns = ...
 

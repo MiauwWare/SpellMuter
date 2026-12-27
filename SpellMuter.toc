@@ -1,4 +1,4 @@
-## Interface: 120107, 120105, 16001
+## Interface: 120107, 16001
 ## Title: SpellMuter
 ## Notes: Mute the sounds of any spell: class spells, items, mounts, creatures and effects. Browse every class or search every spell, preview a spell's sounds, mute a whole spell or just its cast, impact or loop. Made with love by Miauwware.
 ## Author: Miauwware

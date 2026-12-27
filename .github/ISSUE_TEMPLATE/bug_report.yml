@@ -42,7 +42,7 @@ body:
     id: version
     attributes:
       label: SpellMuter version
-      description: Shown in the CurseForge app, or in game via `/smute changelog` (bottom left, "Installed").
+      description: Shown in the CurseForge app, or in game via `/smute changelog` (look for "Installed", or click "All versions" first).
       placeholder: "v1.0.0"
     validations:
       required: true

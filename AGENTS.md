@@ -1,15 +1,15 @@
 # SpellMuter — project spec for AI assistants
 
-World of Warcraft addon for **Forever** and **Retail**, one TOC and one zip
-(`## Interface: 120107, 120105, 16001`), plus the load-on-demand data addon `SpellMuter_Data` in the same
-zip. Forever is Classic-era game rules on the **modern** client, so
-both clients share the modern APIs (`C_Spell`, `TooltipDataProcessor`, the `Settings` API).
-No external libraries; plain Lua/XML + Blizzard API. Sister addons (same author, same patterns):
-BagPlanner, BetterTransmog — when in doubt, do it the way BagPlanner does.
+World of Warcraft addon for **WoW Forever** and **Retail**, one TOC and one zip, plus the load-on-demand data addon
+`SpellMuter_Data` in the same zip.
 
-Author / credit: **Miauwware** — "Made with love by Miauwware" must stay in the TOC (`## Author`,
-`## Notes`), the settings page (last row) and the README. Repository: https://github.com/MiauwWare/SpellMuter.
-CurseForge project id **1856728** (`## X-Curse-Project-ID` in the TOC): a pushed version tag uploads there.
+What holds for all of Miauwware's addons (code rules, text, testing, which skill to use) is in the `AGENTS.md` of the
+AddOns folder. This file has only what is specific to SpellMuter.
+
+Repository: https://github.com/MiauwWare/SpellMuter. CurseForge project **1856728**.
+
+**Never tag or push a release, and never push to `main`, without the user's explicit go-ahead for that version** (a beta
+too). The steps are in the `wow-addon-release` skill, what is special here in [RELEASING.md](RELEASING.md).
 
 ## What it does (user requirements — do not regress)
 
@@ -73,20 +73,16 @@ CurseForge project id **1856728** (`## X-Curse-Project-ID` in the TOC): a pushed
   or `{ [soundKitID] = true }`. `Recompute` builds the wanted file set and mutes/unmutes only the difference
   (`applied` = what we muted this session). The file list is cached in `db.cache` with the data version, so
   **login mutes from the cache without parsing the data**; a different data version recomputes.
+- `MuteSoundFile` and `PlaySound` are not protected (no taint).
 - Unmuting a file another addon also muted unmutes it for them too (accepted; the game has no refcount).
 - **Preview** (`Preview.lua`): unmutes a kit's files that we muted, `PlaySound(kit, "SFX", false, true)`, then
   re-mutes after `SOUNDKIT_FINISHED` or 3.5 s (looping casting sounds), whichever is first. Event registered
   only while a preview plays; the window stops it when it closes.
 
-## Settings panel (`Settings.lua` + `Settings.xml`)
-
-Copied from BagPlanner, same rules: vertical layout + proxy settings (searchable; never a canvas layout);
-custom rows (the credit row) inherit no Blizzard row template and declare no XML scripts.
-
 ## Performance rules
 
-- Zero work while idle: no OnUpdate, no tickers. Exceptions only while the user interacts: minimap drag
-  OnUpdate; preview timers/event while a preview plays; the search's per-frame steps while it runs.
+- What may run, only while the user does something: the minimap button's OnUpdate while dragging, the preview's timers and
+  event while it plays, the search's steps per frame.
 - At load: the event frame, the settings category, and `MuteSoundFile` over the cached file list. Class data
   parsed on first need (window, mute change); search data loaded on the first search. Window, minimap button
   (`PLAYER_LOGIN`, if enabled) and What's new window built on first use.
@@ -95,10 +91,11 @@ custom rows (the credit row) inherit no Blizzard row template and declare no XML
 
 ## Multi-client design
 
-- **`Compat.lua` is the only file that knows which client it runs on** (`flavor`, `isForever`, `isRetail`,
-  `spellRanks`, spell/class/sound helpers, `CreatePanelFrame`). `Compat.flavor` also names the data set.
-- Adding a client: interface number on both TOC lines, a `CLIENTS` entry in `tools/make_spelldata.py` (CASC product
-  code), a `Data_<Flavor>.lua` in the TOC, a `Search_<Flavor>.lua` in `SpellMuter_Data.toc`, the CI check in `release.yml`, RELEASING.md > Supported clients.
+- `ns.Compat` has `flavor`, `isForever`, `isRetail`, `spellRanks`, spell/class/sound helpers and `CreatePanelFrame`.
+  `Compat.flavor` also names the data set.
+- Adding a client: its interface number in both TOCs, a `CLIENTS` entry in `tools/make_spelldata.py` (CASC product code),
+  a `Data_<Flavor>.lua` in the TOC, a `Search_<Flavor>.lua` in `SpellMuter_Data.toc`, their names in the "own checks" of the
+  release workflow, and "A new kind of client" in the `wow-addon-patch` skill.
   A client without data shows a chat message instead of the window.
 
 ## Files
@@ -116,14 +113,10 @@ custom rows (the credit row) inherit no Blizzard row template and declare no XML
 | `Preview.lua` | `ns.Preview`: `ToggleEntry`, `ToggleSound`, `Stop`, `IsPlaying`, `OnChange`. |
 | `Window.lua` | The browse window and the search controller (`ns.ShowWindow(query)`, `ns.ToggleWindow`). |
 | `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`) + `SpellMuter_OnAddonCompartment*` globals. |
-| `ChangelogData.lua` | **GENERATED** from `CHANGELOG.md` by `tools/make_changelog.py`. Never edit by hand. |
-| `Changelog.lua` | What's new window: one line per change, details (and picture) on click, everything since the player's last version merged after an update; "All versions" is one flat list, newest first; the same file in all of Miauwware's addons except `COMMAND`; after an update it opens once, or one chat line if `showWhatsNew` is off (default on). |
-| `README.md` | Short on purpose: what it is, how to start, links. Only changes for a big new feature. Not the place for details. |
-| `docs/GUIDE.md` | How every feature, command and setting works **now**. Update it when behavior changes. Not shipped. |
 | `Settings.xml` / `Settings.lua` | Row templates, settings category, `ns.OpenSettings`. |
 | `tools/casc.py`, `tools/make_spelldata.py` | Data generator (Python 3.8+, no dependencies, reads `D:\World of Warcraft` by default; `--game` for another path). Not shipped. |
-| `tools/make_logo.py` | Logo generator (gold cat-eared speaker, red mute cross, sparkles, purple tile). Rerun after editing; never hand-edit outputs. |
-| `media/logo.tga` | 64x64 in-game icon. Shipped. `art/` (CurseForge avatar) and `tools/` are not shipped. |
+
+Logo (`tools/make_logo.py`): gold cat-eared speaker, red mute cross, sparkles.
 
 ## Saved data
 
@@ -132,39 +125,8 @@ custom rows (the credit row) inherit no Blizzard row template and declare no XML
 - `muted` (see above), `cache` (`data`, `files`), `searchDefs` (copies of muted non-class spells, see above).
 - UI state: `minimapAngle`, `window` (`point`, `relPoint`, `x`, `y`, `width`, `height`, `view` = class ID or
   `"muted"`), `changelogWindow`, `lastSeenVersion`, `whatsNewTurnedOn` (`showWhatsNew` was turned on once for existing players).
-- New settings: add to `ns.DEFAULTS` (Core.lua) and a `Proxy(...)` row in Settings.lua.
 
 ## Slash commands
 
 `/smute` or `/spellmuter` → window (also `window`) · `search <text>` · `settings` · `changelog` ·
 `unmuteall` (`reset`) · `help`.
-
-## Releasing (CurseForge + GitHub)
-
-**Follow [RELEASING.md](RELEASING.md)**. Pushing a release tag publishes to all players: never tag or push a
-release, and never push to `main`, without the user's explicit go-ahead for that version. Beta tags (`vX.Y.Z-beta1`)
-go to testers only (RELEASING.md > Beta versions for testers) and need the same go-ahead.
-
-Changelog: `CHANGELOG.md` is the single source (CurseForge + in-game What's new via `ChangelogData.lua`),
-same subset and rules as BagPlanner. New work goes under `## Unreleased`. Always run
-`python tools/make_changelog.py` after editing it.
-
-**Make it look as nice as it can (user requirement, for every note and every release):** every note under New has a fitting icon
-in `tools/whats_new_icons.json`, not the same one as its neighbors (`make_changelog.py --check` fails without one). **Before a
-release or a beta**, go through all its notes: wherever a player would like to see it, the note gets a picture (the script lists the
-New notes without one). Bring the way the screenshots are made up to date first: what to show and how is written down in
-RELEASING.md > Update the changelog. Look at every picture before it goes out.
-
-Each note is one line in the window: `- **Name.** One short sentence.` Everything after that sentence, and nested
-bullets, show when the player opens the line; end them with `Where: ...`. Pictures are optional:
-`media/whats-new/<name-in-lower-case-with-dashes>.jpg`, 512x256 or 1024x512; icons for new features: `tools/whats_new_icons.json`.
-The script adds the picture links below the notes in `CHANGELOG.md` itself; never write them by hand, and never move or
-rename a released picture in `media/whats-new/` (CurseForge loads them from the main branch).
-
-## Conventions
-
-- Guard APIs that might not exist on this client. Language-server warnings on guarded fallbacks and on
-  Blizzard globals are expected.
-- No taint: insecure frames and hooks only; `MuteSoundFile`/`PlaySound` are not protected.
-- Chat output via `ns.Print`. Only edit inside `SpellMuter/` (the AddOns folder holds third-party addons).
-- Testing is manual in game (`/reload`), on **both** clients before a release (RELEASING.md step 3).
