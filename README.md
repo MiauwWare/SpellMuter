@@ -27,4 +27,6 @@ you, and other spells that share the sound go silent too. SpellMuter marks the s
 - [Report a bug](https://github.com/MiauwWare/SpellMuter/issues/new?template=bug_report.yml), [request a feature](https://github.com/MiauwWare/SpellMuter/issues/new?template=feature_request.yml)
   or [give feedback](https://github.com/MiauwWare/SpellMuter/issues/new?template=feedback.yml)
 
+<a href="https://ko-fi.com/miauwware"><img src="https://storage.ko-fi.com/cdn/kofi2.png?v=3" alt="Support me on Ko-fi" height="36"></a>
+
 Made with love by Miauwware.
