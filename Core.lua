@@ -131,13 +131,15 @@ function ns.RunCommand(msg)
         if ns.OpenSettings then ns.OpenSettings() end
     elseif cmd == "changelog" or cmd == "whatsnew" or cmd == "news" or cmd == "changes" then
         if ns.ToggleChangelog then ns.ToggleChangelog() end
+    elseif cmd == "kofi" or cmd == "ko-fi" then
+        ns.ShowSupport()
     elseif cmd == "search" or cmd == "find" then
         if ns.ShowWindow then ns.ShowWindow(rest) end
     elseif cmd == "unmuteall" or cmd == "reset" then
         ns.Muter.UnmuteEverything()
         ns.Print("Every spell sound is playing again.")
     else
-        ns.Print("Commands: /smute [window] | search <spell> | settings | changelog | unmuteall")
+        ns.Print("Commands: /smute [window] | search <spell> | settings | changelog | unmuteall | kofi")
         ns.Print(("Running on WoW %s (interface %d)."):format(ns.Compat.flavor, ns.Compat.interface))
     end
 end

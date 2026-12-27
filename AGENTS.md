@@ -102,7 +102,7 @@ too). The steps are in the `wow-addon-release` skill, what is special here in [R
 
 | File | Responsibility |
 |---|---|
-| `SpellMuter.toc` | Metadata, SavedVariables, clients, compartment functions, load order (Compat → Core → SpellData → SearchData → Data_Forever → Data_Retail → Muter → Preview → Window → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
+| `SpellMuter.toc` | Metadata, SavedVariables, clients, compartment functions, load order (Compat → Core → SpellData → SearchData → Data_Forever → Data_Retail → Muter → Preview → Window → Minimap → ChangelogData → Changelog → Support → Settings.xml → Settings.lua). |
 | `Compat.lua` | Per-client differences (see above). No events, no frames at load. |
 | `Core.lua` | DB defaults, event bus (`ns.RegisterEvent/UnregisterEvent`), `ns.OnMutesChanged/FireMutesChanged`, `ns.Print`, slash commands (`ns.RunCommand`). Calls `ns.Muter.ApplyAtLoad()` at `ADDON_LOADED`. |
 | `SpellData.lua` | `ns.RegisterSpellData`, lazy parse, lookups (`ns.SpellData`: `GetEntry/IsClassKey/AllEntries/Classes/ClassEntries/KitFiles/KitUserKeys/Name/Icon/SortName/ApplyLabels`), phase labels. |
@@ -129,4 +129,4 @@ Logo (`tools/make_logo.py`): gold cat-eared speaker, red mute cross, sparkles.
 ## Slash commands
 
 `/smute` or `/spellmuter` → window (also `window`) · `search <text>` · `settings` · `changelog` ·
-`unmuteall` (`reset`) · `help`.
+`unmuteall` (`reset`) · `kofi` (the Ko-fi link) · `help`.

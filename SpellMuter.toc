@@ -23,5 +23,6 @@ Window.lua
 Minimap.lua
 ChangelogData.lua
 Changelog.lua
+Support.lua
 Settings.xml
 Settings.lua

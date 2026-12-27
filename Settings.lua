@@ -76,6 +76,11 @@ local function BuildSettings()
         "Show the changes of the latest version and of every earlier version. Also: /smute changelog, "
         .. "or Shift-click the minimap button.", true))
 
+    -- About -------------------------------------------------------------------
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("About"))
+
+    layout:AddInitializer(ns.CreateSupportButton("/smute kofi"))
+
     -- Credit ------------------------------------------------------------------
     layout:AddInitializer(Settings.CreateElementInitializer("SpellMuterTextRowTemplate",
         { text = "|cffff80c0<3|r " .. ns.CREDIT }))

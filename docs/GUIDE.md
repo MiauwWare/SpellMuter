@@ -57,5 +57,6 @@ Options search box.
 | `/smute settings` | Open the settings (or right-click the minimap button) |
 | `/smute changelog` | Show what's new (or Shift-click the minimap button) |
 | `/smute unmuteall` | Make every spell sound play again |
+| `/smute kofi` | Buy me a coffee: shows the link to my Ko-fi page |
 
 `/spellmuter` works too.
