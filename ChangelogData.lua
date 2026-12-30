@@ -6,13 +6,18 @@ local _, ns = ...
 -- Newest first. Items: name (may be missing), line (its one sentence), more (details), icon, picture.
 function ns.GetChangelogData()
 	return {
-		{ version = "Unreleased", date = nil,
+		{ version = "v1.0.1", date = "2026-12-30",
 			sections = {
 				{ title = "Improved", items = {
 					{ name = "A new What's new window", line = "It shows the changes at a glance and opens by itself after an update.", more = {
 						"Click a line to read more about it.",
 						"The \"All versions\" button takes you to the notes of any earlier version.",
 						"It is now on for everyone. To turn it off, untick \"Show this after an update\" at the bottom of the window. It then stays off.",
+					} },
+				} },
+				{ title = "Fixed", items = {
+					{ name = "Searching in the game's options", line = "No more error that blames SpellMuter for a blocked action.", more = {
+						"It showed up when the search in Esc > Options also found the game's Discord setting.",
 					} },
 				} },
 			} },
