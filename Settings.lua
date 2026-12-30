@@ -48,20 +48,20 @@ local function BuildSettings()
     -- Muting ----------------------------------------------------------------
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Muting spells"))
 
-    layout:AddInitializer(CreateSettingsButtonInitializer("Spell sounds", "Open SpellMuter",
+    layout:AddInitializer(ns.CreateSettingsButton(category, "Spell sounds", "Open SpellMuter",
         function() if ns.ShowWindow then ns.ShowWindow() end end,
         "Browse the spells of every class or search every spell in the game (items, mounts, creatures, ...), "
         .. "listen to their sounds, and tick the ones to mute: a whole spell, or only its casting loop, cast, "
-        .. "impact, ... Also: left-click the minimap button or type /smute.", true))
+        .. "impact, ... Also: left-click the minimap button or type /smute."))
 
     Settings.CreateCheckbox(category,
         Proxy("showMinimap", Settings.VarType.Boolean, "Show minimap button", ns.UpdateMinimapButton),
         "Left-click the minimap button to open SpellMuter, right-click for these settings, drag to move it. "
         .. "SpellMuter is also in the addons menu next to the minimap.")
 
-    layout:AddInitializer(CreateSettingsButtonInitializer("Unmute every spell", "Unmute all",
+    layout:AddInitializer(ns.CreateSettingsButton(category, "Unmute every spell", "Unmute all",
         function() StaticPopup_Show("SPELLMUTER_UNMUTE_EVERYTHING") end,
-        "Make every spell sound play again. Also: /smute unmuteall.", true))
+        "Make every spell sound play again. Also: /smute unmuteall."))
 
     -- Updates --------------------------------------------------------------
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Updates"))
@@ -71,15 +71,15 @@ local function BuildSettings()
         "Open the What's new window once after SpellMuter is updated.\n\nWhen off, you get a single chat "
         .. "line instead, and /smute changelog opens the window.")
 
-    layout:AddInitializer(CreateSettingsButtonInitializer("What's new / changelog", "Open changelog",
+    layout:AddInitializer(ns.CreateSettingsButton(category, "What's new / changelog", "Open changelog",
         function() if ns.ShowChangelog then ns.ShowChangelog() end end,
         "Show the changes of the latest version and of every earlier version. Also: /smute changelog, "
-        .. "or Shift-click the minimap button.", true))
+        .. "or Shift-click the minimap button."))
 
     -- About -------------------------------------------------------------------
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("About"))
 
-    layout:AddInitializer(ns.CreateSupportButton("/smute kofi"))
+    layout:AddInitializer(ns.CreateSupportButton(category, "/smute kofi"))
 
     -- Credit ------------------------------------------------------------------
     layout:AddInitializer(Settings.CreateElementInitializer("SpellMuterTextRowTemplate",
